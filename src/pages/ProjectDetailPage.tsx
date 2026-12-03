@@ -1,56 +1,143 @@
-import {useEffect, useMemo, useState} from 'react';
-import {Link, useNavigate, useParams} from 'react-router-dom';
-import {motion, AnimatePresence} from 'motion/react';
+import {useCallback, useEffect, useMemo, useState} from 'react';
+import {Link, useNavigate, useParams, useSearchParams} from 'react-router-dom';
+import {AnimatePresence, motion} from 'motion/react';
 import {
+  ArrowLeft,
   ArrowRight,
   ArrowUpRight,
+  BookOpen,
   ChevronDown,
+  FileDown,
+  FileText,
+  Home,
   Maximize2,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   X,
 } from 'lucide-react';
 import {projectService} from '../data/projectService';
-import {ProjectGalleryItem} from '../types/project';
+import {DocHeading, DocumentationChapter, ProjectMediaItem} from '../types/project';
+import {resolveProjectAsset} from '../utils/markdown';
 import {ProjectImage} from '../components/ProjectImage';
-import {ProjectDiagram} from '../components/diagrams/ProjectDiagram';
+import {MarkdownRenderer} from '../components/MarkdownRenderer';
 import {SeoHead} from '../components/SeoHead';
 import {NotFoundPage} from './NotFoundPage';
 
-interface TocSection {
-  id: string;
-  label: string;
-  group: string;
-  indexNumber: number;
-}
-
-interface TocGroup {
-  title: string;
-  items: TocSection[];
-}
-
 export function ProjectDetailPage() {
   const {slug} = useParams<{slug: string}>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
-  const [lightboxItem, setLightboxItem] = useState<ProjectGalleryItem | null>(null);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
-  const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
-  const [activeSectionId, setActiveSectionId] = useState<string>('introduction');
 
   const project = useMemo(
     () => (slug ? projectService.getProjectBySlug(slug) : undefined),
     [slug]
   );
 
+  const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
+  const [docSearch, setDocSearch] = useState('');
+  const [expandedChapters, setExpandedChapters] = useState<Record<string, boolean>>({});
+  const [externalChapters, setExternalChapters] = useState<DocumentationChapter[]>([]);
+  const [pendingScrollId, setPendingScrollId] = useState<string | null>(null);
+  const [activeHeadingId, setActiveHeadingId] = useState<string>('');
+  const [lightboxItem, setLightboxItem] = useState<{
+    src: string;
+    alt: string;
+    caption?: string;
+  } | null>(null);
+
+  // Fetch optional remote GitHub documentation sources if configured for a project
+  useEffect(() => {
+    let cancelled = false;
+    setExternalChapters([]);
+
+    if (project?.externalDocs?.files?.length) {
+      projectService.loadExternalChapters(project).then((loaded) => {
+        if (!cancelled) {
+          setExternalChapters(loaded);
+        }
+      });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [project]);
+
+  const allChapters = useMemo(() => {
+    if (!project) return [];
+    const seen = new Set<string>();
+    const combined: DocumentationChapter[] = [];
+    for (const ch of [...project.chapters, ...externalChapters]) {
+      if (!seen.has(ch.slug)) {
+        seen.add(ch.slug);
+        combined.push(ch);
+      }
+    }
+    return combined;
+  }, [project, externalChapters]);
+
+  const requestedDocParam = searchParams.get('doc');
+  const activeChapter = useMemo(() => {
+    if (!requestedDocParam || requestedDocParam === 'overview') return null;
+    return allChapters.find((ch) => ch.slug === requestedDocParam) ?? null;
+  }, [allChapters, requestedDocParam]);
+
+  const activeChapterIndex = useMemo(() => {
+    if (!activeChapter) return -1;
+    return allChapters.findIndex((ch) => ch.slug === activeChapter.slug);
+  }, [allChapters, activeChapter]);
+
+  const prevChapter = activeChapterIndex > 0 ? allChapters[activeChapterIndex - 1] : null;
+  const nextChapter =
+    activeChapterIndex !== -1 && activeChapterIndex < allChapters.length - 1
+      ? allChapters[activeChapterIndex + 1]
+      : null;
+
   const otherProjects = useMemo(() => {
     if (!project) return [];
     return projectService.getAllProjects().filter((item) => item.id !== project.id);
   }, [project]);
 
+  // Reset search/state when changing project slug
   useEffect(() => {
+    setDocSearch('');
+    setExpandedChapters({});
+    setPendingScrollId(null);
     window.scrollTo({top: 0, behavior: 'auto'});
   }, [slug]);
 
+  // Auto-expand active chapter subsections in sidebar
+  useEffect(() => {
+    if (activeChapter) {
+      setExpandedChapters((prev) => ({
+        ...prev,
+        [activeChapter.slug]: true,
+      }));
+    }
+  }, [activeChapter]);
+
+  // Scroll to target subsection or top when switching chapters
+  useEffect(() => {
+    if (pendingScrollId) {
+      const targetId = pendingScrollId;
+      const timer = window.setTimeout(() => {
+        const el = document.getElementById(targetId);
+        if (el) {
+          el.scrollIntoView({behavior: 'smooth', block: 'start'});
+          setActiveHeadingId(targetId);
+        }
+        setPendingScrollId(null);
+      }, 80);
+      return () => window.clearTimeout(timer);
+    }
+
+    window.scrollTo({top: 0, behavior: 'auto'});
+  }, [activeChapter?.slug, requestedDocParam, pendingScrollId]);
+
+  // Close lightbox on Escape
   useEffect(() => {
     if (!lightboxItem) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -62,214 +149,301 @@ export function ProjectDetailPage() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [lightboxItem]);
 
-  const {tocSections, tocGroups} = useMemo<{
-    tocSections: TocSection[];
-    tocGroups: TocGroup[];
-  }>(() => {
-    if (!project) return {tocSections: [], tocGroups: []};
-    const raw: Omit<TocSection, 'indexNumber'>[] = [
-      {id: 'introduction', label: 'Introduction', group: 'Overview & Context'},
-      {id: 'overview', label: 'Project Overview', group: 'Overview & Context'},
-    ];
-    if (project.problemStatement) {
-      raw.push({id: 'problem-statement', label: 'Problem Statement', group: 'Overview & Context'});
+  // Right-sidebar Table of Contents headings for the current active view
+  const rightTocHeadings = useMemo<DocHeading[]>(() => {
+    if (!project) return [];
+    if (activeChapter) {
+      return activeChapter.headings;
     }
-    if (project.objectives?.length) {
-      raw.push({id: 'objectives', label: 'Objectives', group: 'Overview & Context'});
-    }
+
+    const headings: DocHeading[] = [...project.overviewHeadings];
     if (project.keyFeatures?.length) {
-      raw.push({id: 'key-features', label: 'Key Features', group: 'Overview & Context'});
+      headings.push({id: 'showcase-features', text: 'Key Features', level: 2});
     }
-    if (project.hardwareRequirements?.length) {
-      raw.push({
-        id: 'hardware-requirements',
-        label: 'Hardware Requirements',
-        group: 'System & Requirements',
-      });
+    if (project.technologies.length) {
+      headings.push({id: 'showcase-stack', text: 'Technology Stack', level: 2});
     }
-    if (project.softwareRequirements?.length) {
-      raw.push({
-        id: 'software-requirements',
-        label: 'Software Requirements',
-        group: 'System & Requirements',
-      });
-    }
-    if (project.technologyStack?.length) {
-      raw.push({id: 'technology-stack', label: 'Technology Stack', group: 'System & Requirements'});
-    }
-    if (project.systemArchitecture) {
-      raw.push({
-        id: 'system-architecture',
-        label: 'System Architecture',
-        group: 'System & Requirements',
-      });
-    }
-    if (project.blockDiagrams?.length) {
-      raw.push({id: 'block-diagrams', label: 'Block Diagrams', group: 'System & Requirements'});
-    }
-    if (project.workingPrinciple) {
-      raw.push({
-        id: 'working-principle',
-        label: 'Working Principle',
-        group: 'Engineering & Implementation',
-      });
-    }
-    if (project.methodology?.length) {
-      raw.push({id: 'methodology', label: 'Methodology', group: 'Engineering & Implementation'});
-    }
-    if (project.hardwareImplementation) {
-      raw.push({
-        id: 'hardware-implementation',
-        label: 'Hardware Implementation',
-        group: 'Engineering & Implementation',
-      });
-    }
-    if (project.softwareImplementation) {
-      raw.push({
-        id: 'software-implementation',
-        label: 'Software Implementation',
-        group: 'Engineering & Implementation',
-      });
-    }
-    if (project.resultsAndTesting) {
-      raw.push({
-        id: 'results-testing',
-        label: 'Results and Testing',
-        group: 'Engineering & Implementation',
-      });
+    if (project.architectureSummary || project.architectureDiagram) {
+      headings.push({id: 'showcase-architecture', text: 'System Architecture', level: 2});
     }
     if (project.gallery?.length) {
-      raw.push({id: 'photographs', label: 'Photographs & Visuals', group: 'Media & Resources'});
+      headings.push({id: 'showcase-gallery', text: 'Screenshots & Diagrams', level: 2});
     }
-    if (project.demonstrationVideos?.length) {
-      raw.push({
-        id: 'demonstration-videos',
-        label: 'Demonstration Videos',
-        group: 'Media & Resources',
-      });
+    if (project.videos?.length) {
+      headings.push({id: 'showcase-videos', text: 'Demonstration Videos', level: 2});
     }
-    if (project.futureScope?.length) {
-      raw.push({id: 'future-scope', label: 'Future Scope', group: 'Media & Resources'});
+    if (project.downloads?.length) {
+      headings.push({id: 'showcase-downloads', text: 'Downloadable Documents', level: 2});
     }
-    if (project.references?.length) {
-      raw.push({id: 'references', label: 'References & Resources', group: 'Media & Resources'});
-    }
-    raw.push({id: 'repository', label: 'GitHub Repository', group: 'Media & Resources'});
+    return headings;
+  }, [project, activeChapter]);
 
-    const numbered: TocSection[] = raw.map((item, idx) => ({
-      ...item,
-      indexNumber: idx + 1,
-    }));
-
-    const groupOrder = [
-      'Overview & Context',
-      'System & Requirements',
-      'Engineering & Implementation',
-      'Media & Resources',
-    ];
-    const groups: TocGroup[] = groupOrder
-      .map((title) => ({
-        title,
-        items: numbered.filter((item) => item.group === title),
-      }))
-      .filter((group) => group.items.length > 0);
-
-    return {tocSections: numbered, tocGroups: groups};
-  }, [project]);
-
+  // Highlight active heading on scroll
   useEffect(() => {
-    if (!tocSections.length) return;
+    if (!rightTocHeadings.length) {
+      setActiveHeadingId('');
+      return;
+    }
+    setActiveHeadingId(rightTocHeadings[0].id);
+
     const observer = new IntersectionObserver(
       (entries) => {
         const visible = entries.find((entry) => entry.isIntersecting);
         if (visible?.target.id) {
-          setActiveSectionId(visible.target.id);
+          setActiveHeadingId(visible.target.id);
         }
       },
       {rootMargin: '-18% 0px -70% 0px', threshold: 0}
     );
 
-    tocSections.forEach((section) => {
-      const el = document.getElementById(section.id);
+    rightTocHeadings.forEach((heading) => {
+      const el = document.getElementById(heading.id);
       if (el) observer.observe(el);
     });
 
     return () => observer.disconnect();
-  }, [tocSections]);
+  }, [rightTocHeadings]);
+
+  // Filter chapters & subsections in left sidebar
+  const filteredSidebarChapters = useMemo(() => {
+    const q = docSearch.trim().toLowerCase();
+    if (!q) {
+      return allChapters.map((ch) => ({
+        chapter: ch,
+        matchingHeadings: ch.headings,
+        forceExpanded: false,
+      }));
+    }
+
+    return allChapters
+      .map((ch) => {
+        const titleMatches = ch.title.toLowerCase().includes(q);
+        const headingMatches = ch.headings.filter((h) => h.text.toLowerCase().includes(q));
+        if (!titleMatches && headingMatches.length === 0) return null;
+        return {
+          chapter: ch,
+          matchingHeadings: titleMatches && headingMatches.length === 0 ? ch.headings : headingMatches,
+          forceExpanded: headingMatches.length > 0,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+  }, [allChapters, docSearch]);
+
+  const selectOverview = useCallback(() => {
+    setSearchParams({});
+    setPendingScrollId(null);
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      setIsSidebarOpen(false);
+    }
+  }, [setSearchParams]);
+
+  const selectChapter = useCallback(
+    (chapterSlug: string, headingId?: string) => {
+      setSearchParams({doc: chapterSlug});
+      setPendingScrollId(headingId ?? null);
+      if (headingId && activeChapter?.slug === chapterSlug) {
+        const el = document.getElementById(headingId);
+        if (el) {
+          el.scrollIntoView({behavior: 'smooth', block: 'start'});
+          setActiveHeadingId(headingId);
+          setPendingScrollId(null);
+        }
+      }
+      if (typeof window !== 'undefined' && window.innerWidth < 768) {
+        setIsSidebarOpen(false);
+      }
+    },
+    [activeChapter?.slug, setSearchParams]
+  );
+
+  // Handle relative .md links inside Markdown documentation (e.g., 08-system-architecture.md)
+  const handleMarkdownDocLink = useCallback(
+    (rawTarget: string) => {
+      const [filePart, hashPart] = rawTarget.split('#');
+      const normalizedFile = filePart.split('/').pop()?.toLowerCase() ?? '';
+      const matched = allChapters.find(
+        (ch) =>
+          ch.fileName.toLowerCase() === normalizedFile ||
+          ch.slug.toLowerCase() === normalizedFile.replace(/\.md$/i, '')
+      );
+      if (matched) {
+        selectChapter(matched.slug, hashPart || undefined);
+      }
+    },
+    [allChapters, selectChapter]
+  );
+
+  const toggleChapterExpanded = (chapterSlug: string) => {
+    setExpandedChapters((prev) => ({
+      ...prev,
+      [chapterSlug]: !prev[chapterSlug],
+    }));
+  };
 
   if (!project) {
     return <NotFoundPage requestedSlug={slug} />;
   }
 
-  const toggleGroup = (groupTitle: string) => {
-    setCollapsedGroups((prev) => ({
-      ...prev,
-      [groupTitle]: !prev[groupTitle],
-    }));
+  const resolvedHeroImage = resolveProjectAsset(project.heroImage, project.assetMap);
+  const resolvedArchDiagram = resolveProjectAsset(
+    project.architectureDiagram?.src,
+    project.assetMap
+  );
+  const resolvedHeroVideo = resolveProjectAsset(project.heroVideo?.src, project.assetMap);
+
+  const openMediaLightbox = (item: ProjectMediaItem) => {
+    const resolved = resolveProjectAsset(item.src, project.assetMap);
+    if (!resolved) return;
+    setLightboxItem({
+      src: resolved,
+      alt: item.alt,
+      caption: item.caption,
+    });
   };
 
-  const renderSidebarNavigation = (onLinkClick?: () => void) => (
-    <div>
+  const renderLeftSidebarBody = () => (
+    <div className="flex flex-col h-full">
+      {/* Project Title & Repo Link */}
       <div className="px-2 pb-4 border-b border-white/[0.08]">
         <p className="font-display text-sm font-semibold text-white leading-snug">
           {project.title}
         </p>
-        <p className="mt-1 text-[11px] font-mono text-[#94A3B8] tabular-nums">
-          Complete Index · {tocSections.length} sections
-        </p>
+        <div className="mt-1.5 flex items-center justify-between gap-2 text-[11px] font-mono text-[#94A3B8]">
+          <span>{allChapters.length} Doc Chapters</span>
+          <a
+            href={project.githubUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-0.5 text-[#93C5FD] hover:text-white transition-colors"
+          >
+            <span>GitHub</span>
+            <ArrowUpRight className="w-3 h-3" />
+          </a>
+        </div>
+
+        {/* Documentation Search Input */}
+        <div className="relative mt-3.5">
+          <label htmlFor="project-doc-search" className="sr-only">
+            Search project documentation
+          </label>
+          <Search className="w-3.5 h-3.5 text-[#94A3B8] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            id="project-doc-search"
+            type="search"
+            value={docSearch}
+            onChange={(e) => setDocSearch(e.target.value)}
+            placeholder="Search sections..."
+            className="w-full h-8 pl-8 pr-7 rounded-lg bg-white/[0.06] border border-white/10 text-xs text-white placeholder:text-[#94A3B8] focus:outline-none focus:border-[#3B82F6]"
+          />
+          {docSearch && (
+            <button
+              type="button"
+              onClick={() => setDocSearch('')}
+              aria-label="Clear documentation search"
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-[#94A3B8] hover:text-white cursor-pointer"
+            >
+              <X className="w-3 h-3" />
+            </button>
+          )}
+        </div>
       </div>
 
-      <nav aria-label="Documentation sections" className="divide-y divide-white/[0.08]">
-        {tocGroups.map((group) => {
-          const isGroupCollapsed = Boolean(collapsedGroups[group.title]);
-          return (
-            <div key={group.title} className="py-2.5">
-              <button
-                type="button"
-                onClick={() => toggleGroup(group.title)}
-                aria-expanded={!isGroupCollapsed}
-                className="w-full px-2 py-1.5 flex items-center justify-between gap-2 text-left text-xs font-medium text-[#E4E4E7] hover:text-white rounded-md hover:bg-white/[0.04] transition-colors cursor-pointer"
-              >
-                <span>{group.title}</span>
-                <ChevronDown
-                  className={`w-3.5 h-3.5 text-[#94A3B8] transition-transform duration-150 ${
-                    isGroupCollapsed ? '-rotate-90' : ''
-                  }`}
-                />
-              </button>
+      {/* Overview Entry + Dynamic Chapter Index */}
+      <nav aria-label="Project documentation chapters" className="py-3 space-y-1">
+        <button
+          type="button"
+          onClick={selectOverview}
+          className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left text-[13px] transition-colors cursor-pointer ${
+            activeChapter === null
+              ? 'bg-[#2563EB]/20 text-[#93C5FD] font-medium'
+              : 'text-[#D4D4D8] hover:text-white hover:bg-white/[0.05]'
+          }`}
+        >
+          <Home className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">Showcase Overview</span>
+        </button>
 
-              {!isGroupCollapsed && (
-                <ol className="mt-1 space-y-0.5 pl-1">
-                  {group.items.map((section) => {
-                    const isActive = activeSectionId === section.id;
-                    return (
-                      <li key={section.id}>
-                        <a
-                          href={`#${section.id}`}
-                          onClick={onLinkClick}
-                          className={`flex items-baseline gap-2.5 px-2.5 py-1.5 rounded-md text-[13px] transition-colors ${
-                            isActive
-                              ? 'bg-[#2563EB]/20 text-[#93C5FD] font-medium'
-                              : 'text-[#A1A1AA] hover:text-white hover:bg-white/[0.05]'
+        <div className="pt-2 mt-2 border-t border-white/[0.08] space-y-0.5">
+          {filteredSidebarChapters.length > 0 ? (
+            filteredSidebarChapters.map(({chapter, matchingHeadings, forceExpanded}) => {
+              const isActive = activeChapter?.slug === chapter.slug;
+              const isExpanded = forceExpanded || Boolean(expandedChapters[chapter.slug]);
+              const hasSubsections = matchingHeadings.length > 0;
+
+              return (
+                <div key={chapter.slug} className="space-y-0.5">
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => selectChapter(chapter.slug)}
+                      className={`flex-1 min-w-0 flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left text-[13px] transition-colors cursor-pointer ${
+                        isActive
+                          ? 'bg-[#2563EB]/20 text-[#93C5FD] font-medium'
+                          : 'text-[#A1A1AA] hover:text-white hover:bg-white/[0.05]'
+                      }`}
+                    >
+                      <FileText
+                        className={`w-3.5 h-3.5 shrink-0 ${
+                          isActive ? 'text-[#60A5FA]' : 'text-[#64748B]'
+                        }`}
+                      />
+                      <span className="truncate">{chapter.title}</span>
+                    </button>
+
+                    {hasSubsections && (
+                      <button
+                        type="button"
+                        onClick={() => toggleChapterExpanded(chapter.slug)}
+                        aria-label={
+                          isExpanded
+                            ? `Collapse subsections for ${chapter.title}`
+                            : `Expand subsections for ${chapter.title}`
+                        }
+                        aria-expanded={isExpanded}
+                        className="w-7 h-7 inline-flex items-center justify-center rounded-md text-[#94A3B8] hover:text-white hover:bg-white/[0.06] cursor-pointer shrink-0"
+                      >
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                            isExpanded ? '' : '-rotate-90'
                           }`}
-                        >
-                          <span
-                            className={`font-mono text-[11px] tabular-nums shrink-0 ${
-                              isActive ? 'text-[#60A5FA]' : 'text-[#64748B]'
-                            }`}
-                          >
-                            {String(section.indexNumber).padStart(2, '0')}
-                          </span>
-                          <span className="truncate">{section.label}</span>
-                        </a>
-                      </li>
-                    );
-                  })}
-                </ol>
-              )}
-            </div>
-          );
-        })}
+                        />
+                      </button>
+                    )}
+                  </div>
+
+                  {hasSubsections && isExpanded && (
+                    <ul className="ml-4 pl-2.5 border-l border-white/[0.1] space-y-0.5 py-1">
+                      {matchingHeadings.map((heading) => {
+                        const isHeadingActive = isActive && activeHeadingId === heading.id;
+                        return (
+                          <li key={heading.id}>
+                            <button
+                              type="button"
+                              onClick={() => selectChapter(chapter.slug, heading.id)}
+                              className={`w-full text-left py-1 px-2 rounded text-xs transition-colors cursor-pointer truncate ${
+                                heading.level === 3 ? 'pl-4' : ''
+                              } ${
+                                isHeadingActive
+                                  ? 'text-[#93C5FD] bg-white/[0.05] font-medium'
+                                  : 'text-[#94A3B8] hover:text-white hover:bg-white/[0.04]'
+                              }`}
+                            >
+                              {heading.text}
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              );
+            })
+          ) : (
+            <p className="px-2.5 py-3 text-xs text-[#94A3B8]">
+              No matching chapters or subsections.
+            </p>
+          )}
+        </div>
       </nav>
     </div>
   );
@@ -277,7 +451,11 @@ export function ProjectDetailPage() {
   return (
     <main className="bg-[#FBFBFD] text-[#1D1D1F]">
       <SeoHead
-        title={`${project.title} — ProjectHub`}
+        title={
+          activeChapter
+            ? `${activeChapter.title} · ${project.title} — ProjectHub`
+            : `${project.title} — ProjectHub`
+        }
         description={project.shortDescription}
         jsonLd={{
           '@context': 'https://schema.org',
@@ -293,667 +471,662 @@ export function ProjectDetailPage() {
         }}
       />
 
-      {/* Full-Width Top Sub-Header with Far-Left Sidebar Toggle & Breadcrumbs */}
+      {/* Sticky Sub-Header with Sidebar Toggle, Breadcrumb, and Quick Mode Switch */}
       <div className="sticky top-16 z-30 w-full bg-[#090B10] border-b border-white/[0.08] text-[#E4E4E7]">
-        <div className="px-4 sm:px-6 h-11 flex items-center gap-3">
-          {/* Sidebar Collapse / Expand Toggle */}
-          <button
-            type="button"
-            onClick={() => setIsSidebarOpen((prev) => !prev)}
-            aria-label={isSidebarOpen ? 'Collapse documentation sidebar' : 'Expand documentation sidebar'}
-            aria-expanded={isSidebarOpen}
-            aria-controls="left-docs-sidebar"
-            className="inline-flex w-8 h-8 items-center justify-center rounded-md text-[#A1A1AA] hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
-          >
-            {isSidebarOpen ? (
-              <PanelLeftClose className="w-4 h-4" />
-            ) : (
-              <PanelLeftOpen className="w-4 h-4" />
-            )}
-          </button>
-
-          <span className="h-4 w-px bg-white/15" aria-hidden="true" />
-
-          <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs min-w-0">
+        <div className="px-4 sm:px-6 h-11 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
-              onClick={() => navigate('/')}
-              className="text-[#A1A1AA] hover:text-white transition-colors cursor-pointer shrink-0"
+              onClick={() => setIsSidebarOpen((prev) => !prev)}
+              aria-label={
+                isSidebarOpen
+                  ? 'Collapse documentation sidebar'
+                  : 'Expand documentation sidebar'
+              }
+              aria-expanded={isSidebarOpen}
+              aria-controls="left-docs-sidebar"
+              className="inline-flex w-8 h-8 items-center justify-center rounded-md text-[#A1A1AA] hover:text-white hover:bg-white/[0.08] transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
             >
-              Home
+              {isSidebarOpen ? (
+                <PanelLeftClose className="w-4 h-4" />
+              ) : (
+                <PanelLeftOpen className="w-4 h-4" />
+              )}
             </button>
-            <span className="text-[#52525B]" aria-hidden="true">
-              /
-            </span>
-            <span className="text-white font-medium truncate">{project.title}</span>
-          </nav>
+
+            <span className="h-4 w-px bg-white/15 shrink-0" aria-hidden="true" />
+
+            <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs min-w-0">
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="text-[#A1A1AA] hover:text-white transition-colors cursor-pointer shrink-0"
+              >
+                Home
+              </button>
+              <span className="text-[#52525B] shrink-0" aria-hidden="true">
+                /
+              </span>
+              <button
+                type="button"
+                onClick={selectOverview}
+                className={`truncate cursor-pointer transition-colors ${
+                  activeChapter ? 'text-[#A1A1AA] hover:text-white' : 'text-white font-medium'
+                }`}
+              >
+                {project.title}
+              </button>
+              {activeChapter && (
+                <>
+                  <span className="text-[#52525B] shrink-0 hidden sm:inline" aria-hidden="true">
+                    /
+                  </span>
+                  <span className="text-white font-medium truncate hidden sm:inline">
+                    {activeChapter.title}
+                  </span>
+                </>
+              )}
+            </nav>
+          </div>
+
+          <div className="hidden sm:flex items-center gap-4 text-xs shrink-0">
+            {activeChapter ? (
+              <button
+                type="button"
+                onClick={selectOverview}
+                className="text-[#93C5FD] hover:text-white transition-colors cursor-pointer"
+              >
+                Showcase Overview
+              </button>
+            ) : (
+              allChapters.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => selectChapter(allChapters[0].slug)}
+                  className="text-[#93C5FD] hover:text-white transition-colors cursor-pointer"
+                >
+                  Explore Docs
+                </button>
+              )
+            )}
+            <a
+              href={project.githubUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[#CBD5E1] hover:text-white transition-colors"
+            >
+              <span>Repository</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+          </div>
         </div>
       </div>
 
-      {/* Full-Width Edge-Docked Left Sidebar + Right Content Pane */}
+      {/* Mobile Collapsible Documentation Drawer (No backdrop blur) */}
+      {isSidebarOpen && (
+        <div className="md:hidden bg-[#090B10] border-b border-white/[0.08] px-4 py-4 max-h-[65vh] overflow-y-auto">
+          {renderLeftSidebarBody()}
+        </div>
+      )}
+
+      {/* 3-Pane Documentation Shell */}
       <div className="flex w-full min-h-[calc(100vh-6.75rem)]">
-        {/* Far-Left Edge-Docked Sidebar (Always visible side-by-side unless closed) */}
+        {/* Left Sidebar (Desktop/Tablet: always visible side-by-side unless closed) */}
         {isSidebarOpen && (
           <aside
             id="left-docs-sidebar"
-            className="w-56 sm:w-64 lg:w-72 shrink-0 bg-[#090B10] border-r border-white/[0.08]"
+            className="hidden md:block w-64 lg:w-72 shrink-0 bg-[#090B10] border-r border-white/[0.08]"
           >
-            <div className="sticky top-[6.75rem] max-h-[calc(100vh-6.75rem)] overflow-y-auto px-3 sm:px-4 py-6">
-              {renderSidebarNavigation()}
+            <div className="sticky top-[6.75rem] h-[calc(100vh-6.75rem)] overflow-y-auto px-3.5 py-5">
+              {renderLeftSidebarBody()}
             </div>
           </aside>
         )}
 
-        {/* Right-Hand Main Documentation Column (Shares screen side-by-side with sidebar) */}
+        {/* Centre + Right Content Area */}
         <div className="flex-1 min-w-0">
-          {/* Product Showcase Hero Header */}
-          <section
-            id="introduction"
-            className="bg-[#06070A] text-white border-b border-white/[0.08] scroll-mt-32"
-          >
-            <div className="max-w-5xl mx-auto px-5 sm:px-8 lg:px-12 pt-10 pb-14 lg:pt-12 lg:pb-16">
-              <motion.div
-                initial={{opacity: 0, y: 14}}
-                animate={{opacity: 1, y: 0}}
-                transition={{duration: 0.45, ease: [0.16, 1, 0.3, 1]}}
-                className="max-w-4xl"
-              >
-            <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#A1A1AA] tabular-nums">
-              <time dateTime={project.publishedAt}>Published {project.publishedAt}</time>
-              <span aria-hidden="true">·</span>
-              <span className="text-[#93C5FD]">
-                {project.documentationStatus === 'verified'
-                  ? 'Verified Documentation'
-                  : 'Demonstration Documentation'}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span>{project.technologies.join(' · ')}</span>
-            </div>
-
-            <h1 className="mt-4 font-display text-[clamp(2.15rem,4vw,3.5rem)] font-semibold tracking-tight leading-[1.1] text-white text-balance">
-              {project.title}
-            </h1>
-
-            <p className="mt-5 text-base lg:text-lg leading-relaxed text-[#D4D4D8] max-w-3xl">
-              {project.introduction}
-            </p>
-
-            <div className="mt-8 flex flex-wrap items-center gap-4">
-              <a
-                href={project.githubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#2563EB] hover:bg-[#1D4ED8] rounded-xl transition-colors whitespace-nowrap shrink-0"
-              >
-                <span>Open on GitHub ({project.githubLabel})</span>
-                <ArrowUpRight className="w-4 h-4" />
-              </a>
-
-              {project.blockDiagrams?.length ? (
-                <a
-                  href="#block-diagrams"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-[#E4E4E7] hover:text-white border border-white/15 hover:border-white/30 rounded-xl transition-colors whitespace-nowrap shrink-0"
-                >
-                  <span>View Architecture Diagrams</span>
-                </a>
-              ) : null}
-            </div>
-          </motion.div>
-
-          {/* Hero Cover Photograph */}
-          <motion.figure
-            initial={{opacity: 0, y: 16}}
-            animate={{opacity: 1, y: 0}}
-            transition={{duration: 0.5, delay: 0.08, ease: [0.16, 1, 0.3, 1]}}
-            className="mt-12"
-          >
-            <div className="rounded-2xl overflow-hidden border border-white/[0.1] bg-[#111318] aspect-[16/9] max-h-[540px] w-full">
-              <ProjectImage
-                src={project.coverImage}
-                alt={project.coverAlt}
-                title={project.title}
-                loading="eager"
-                className="w-full h-full object-cover"
-              />
-            </div>
-            {project.coverIsRepresentative && (
-              <figcaption className="mt-3 text-xs text-[#A1A1AA]">
-                Representative showcase visual. {project.documentationNote}
-              </figcaption>
-            )}
-          </motion.figure>
-        </div>
-      </section>
-
-          {/* Main Technical Documentation Content */}
-          <section className="max-w-5xl mx-auto px-6 lg:px-12 py-12 lg:py-16">
-            {/* Transparent Documentation Notice */}
-            <div className="mb-12 rounded-2xl border border-black/[0.08] bg-white px-6 py-4">
-              <div className="text-sm text-[#515154]">
-                <span className="font-display font-semibold text-[#1D1D1F] mr-2">
-                  {project.documentationStatus === 'verified'
-                    ? 'Verified Repository Documentation:'
-                    : 'Demonstration Content Notice:'}
-                </span>
-                <span>{project.documentationNote}</span>
-              </div>
-            </div>
-
-            <div className="space-y-16">
-              {/* 2. Project Overview */}
-              <article id="overview" className="scroll-mt-32">
-              <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                Project Overview
-              </h2>
-              <p className="mt-4 text-base leading-relaxed text-[#424245] max-w-3xl">
-                {project.overview}
-              </p>
-            </article>
-
-            {/* 3. Problem Statement */}
-            {project.problemStatement && (
-              <article
-                id="problem-statement"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Problem Statement
-                </h2>
-                <p className="mt-4 text-base leading-relaxed text-[#424245] max-w-3xl">
-                  {project.problemStatement}
-                </p>
-              </article>
-            )}
-
-            {/* 4. Objectives */}
-            {project.objectives && project.objectives.length > 0 && (
-              <article
-                id="objectives"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Objectives
-                </h2>
-                <ul className="mt-5 space-y-3 max-w-3xl">
-                  {project.objectives.map((objective, idx) => (
-                    <li key={objective} className="flex items-baseline gap-4 text-base text-[#424245]">
-                      <span className="font-mono text-xs text-[#2563EB] tabular-nums shrink-0">
-                        0{idx + 1}.
+          {activeChapter === null ? (
+            <>
+              {/* Project Showcase Hero Header */}
+              <section className="bg-[#06070A] text-white border-b border-white/[0.08]">
+                <div className="max-w-5xl mx-auto px-5 sm:px-8 lg:px-12 pt-10 pb-14 lg:pt-12 lg:pb-16">
+                  <motion.div
+                    initial={{opacity: 0, y: 12}}
+                    animate={{opacity: 1, y: 0}}
+                    transition={{duration: 0.4, ease: [0.16, 1, 0.3, 1]}}
+                    className="max-w-4xl"
+                  >
+                    <div className="flex flex-wrap items-center gap-2 text-xs font-mono text-[#A1A1AA] tabular-nums">
+                      <time dateTime={project.publishedAt}>Published {project.publishedAt}</time>
+                      <span aria-hidden="true">·</span>
+                      <span className="text-[#93C5FD]">
+                        {allChapters.length} Documentation Chapters
                       </span>
-                      <span className="leading-relaxed">{objective}</span>
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            )}
-
-            {/* 5. Key Features */}
-            {project.keyFeatures && project.keyFeatures.length > 0 && (
-              <article
-                id="key-features"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Key Features
-                </h2>
-                <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {project.keyFeatures.map((feature) => (
-                    <div
-                      key={feature.title}
-                      className="rounded-xl border border-black/[0.07] bg-white p-6"
-                    >
-                      <h3 className="font-display text-base font-semibold text-[#1D1D1F]">
-                        {feature.title}
-                      </h3>
-                      <p className="mt-2 text-sm leading-relaxed text-[#515154]">
-                        {feature.description}
-                      </p>
+                      <span aria-hidden="true">·</span>
+                      <span>{project.technologies.join(' · ')}</span>
                     </div>
-                  ))}
-                </div>
-              </article>
-            )}
 
-            {/* 6. Hardware Requirements */}
-            {project.hardwareRequirements && project.hardwareRequirements.length > 0 && (
-              <article
-                id="hardware-requirements"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Hardware Requirements
-                </h2>
-                <div className="mt-6 rounded-xl border border-black/[0.07] bg-white divide-y divide-black/[0.06]">
-                  {project.hardwareRequirements.map((req) => (
-                    <div key={req.item} className="p-5 grid grid-cols-1 md:grid-cols-12 gap-3">
-                      <div className="md:col-span-5 font-display text-sm font-semibold text-[#1D1D1F]">
-                        {req.item}
-                      </div>
-                      <div className="md:col-span-7 text-sm text-[#515154] leading-relaxed">
-                        {req.role}
-                      </div>
+                    <h1 className="mt-4 font-display text-[clamp(2rem,3.8vw,3.25rem)] font-semibold tracking-tight leading-[1.1] text-white text-balance">
+                      {project.title}
+                    </h1>
+
+                    <p className="mt-5 text-base lg:text-lg leading-relaxed text-[#D4D4D8] max-w-3xl">
+                      {project.tagline || project.shortDescription}
+                    </p>
+
+                    <div className="mt-8 flex flex-wrap items-center gap-4">
+                      {allChapters.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => selectChapter(allChapters[0].slug)}
+                          className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-white bg-[#2563EB] hover:bg-[#1D4ED8] rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <BookOpen className="w-4 h-4" />
+                          <span>Explore Documentation</span>
+                        </button>
+                      )}
+
+                      <a
+                        href={project.githubUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-medium text-[#E4E4E7] hover:text-white border border-white/15 hover:border-white/30 rounded-xl transition-colors whitespace-nowrap shrink-0"
+                      >
+                        <span>
+                          GitHub ({project.githubLabel || project.githubUrl.replace('https://', '')})
+                        </span>
+                        <ArrowUpRight className="w-4 h-4" />
+                      </a>
                     </div>
-                  ))}
-                </div>
-              </article>
-            )}
+                  </motion.div>
 
-            {/* 7. Software Requirements */}
-            {project.softwareRequirements && project.softwareRequirements.length > 0 && (
-              <article
-                id="software-requirements"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Software Requirements
-                </h2>
-                <div className="mt-6 rounded-xl border border-black/[0.07] bg-white divide-y divide-black/[0.06]">
-                  {project.softwareRequirements.map((req) => (
-                    <div key={req.item} className="p-5 grid grid-cols-1 md:grid-cols-12 gap-3">
-                      <div className="md:col-span-5 font-display text-sm font-semibold text-[#1D1D1F]">
-                        {req.item}
-                      </div>
-                      <div className="md:col-span-7 text-sm text-[#515154] leading-relaxed">
-                        {req.role}
-                      </div>
+                  {/* Hero Video or Hero Image */}
+                  {resolvedHeroVideo || project.heroVideo?.embedUrl ? (
+                    <div className="mt-10 rounded-2xl overflow-hidden border border-white/[0.1] bg-[#111318]">
+                      {resolvedHeroVideo ? (
+                        <video controls className="w-full max-h-[520px] bg-black">
+                          <source src={resolvedHeroVideo} />
+                        </video>
+                      ) : (
+                        <iframe
+                          src={project.heroVideo?.embedUrl}
+                          title={project.heroVideo?.title ?? project.title}
+                          className="w-full aspect-[16/9]"
+                          allowFullScreen
+                        />
+                      )}
                     </div>
-                  ))}
-                </div>
-              </article>
-            )}
-
-            {/* 8. Technology Stack */}
-            {project.technologyStack && project.technologyStack.length > 0 && (
-              <article
-                id="technology-stack"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Technology Stack
-                </h2>
-                <div className="mt-6 space-y-4">
-                  {project.technologyStack.map((layer) => (
-                    <div
-                      key={layer.layer}
-                      className="rounded-xl border border-black/[0.07] bg-white p-6"
-                    >
-                      <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-2">
-                        <h3 className="font-display text-base font-semibold text-[#1D1D1F]">
-                          {layer.layer}
-                        </h3>
-                        <p className="font-mono text-xs text-[#2563EB]">
-                          {layer.tools.join(' · ')}
-                        </p>
-                      </div>
-                      <p className="mt-2.5 text-sm text-[#515154] leading-relaxed">
-                        {layer.rationale}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </article>
-            )}
-
-            {/* 9. System Architecture */}
-            {project.systemArchitecture && (
-              <article
-                id="system-architecture"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  System Architecture
-                </h2>
-                <p className="mt-4 text-base leading-relaxed text-[#424245] max-w-3xl">
-                  {project.systemArchitecture.summary}
-                </p>
-                <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-5">
-                  {project.systemArchitecture.components.map((comp) => (
-                    <div
-                      key={comp.name}
-                      className="rounded-xl border border-black/[0.07] bg-white p-5"
-                    >
-                      <h3 className="font-display text-sm font-semibold text-[#1D1D1F]">
-                        {comp.name}
-                      </h3>
-                      <p className="mt-2 text-sm text-[#515154] leading-relaxed">
-                        {comp.responsibility}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </article>
-            )}
-
-            {/* 10. Block Diagrams */}
-            {project.blockDiagrams && project.blockDiagrams.length > 0 && (
-              <article
-                id="block-diagrams"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Block Diagrams
-                </h2>
-                <div className="mt-6 space-y-8">
-                  {project.blockDiagrams.map((diagram) => (
-                    <figure
-                      key={diagram.id}
-                      className="rounded-2xl border border-black/[0.08] bg-white p-5 sm:p-6"
-                    >
-                      <h3 className="font-display text-base font-semibold text-[#1D1D1F] mb-4">
-                        {diagram.title}
-                      </h3>
-                      <div className="rounded-xl overflow-hidden border border-black/[0.06]">
-                        <ProjectDiagram diagramKey={diagram.diagramKey} />
-                      </div>
-                      <figcaption className="mt-3 text-xs text-[#6E6E73] leading-relaxed">
-                        {diagram.caption}
-                      </figcaption>
-                    </figure>
-                  ))}
-                </div>
-              </article>
-            )}
-
-            {/* 11. Working Principle */}
-            {project.workingPrinciple && (
-              <article
-                id="working-principle"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Working Principle
-                </h2>
-                <p className="mt-4 text-base leading-relaxed text-[#424245] max-w-3xl">
-                  {project.workingPrinciple}
-                </p>
-              </article>
-            )}
-
-            {/* 12. Methodology */}
-            {project.methodology && project.methodology.length > 0 && (
-              <article
-                id="methodology"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Methodology
-                </h2>
-                <div className="mt-6 space-y-4">
-                  {project.methodology.map((item) => (
-                    <div
-                      key={item.phase}
-                      className="rounded-xl border border-black/[0.07] bg-white p-6"
-                    >
-                      <h3 className="font-display text-base font-semibold text-[#1D1D1F]">
-                        {item.phase}
-                      </h3>
-                      <p className="mt-2 text-sm text-[#515154] leading-relaxed">
-                        {item.summary}
-                      </p>
-                    </div>
-                  ))}
-                </div>
-              </article>
-            )}
-
-            {/* 13. Hardware Implementation */}
-            {project.hardwareImplementation && (
-              <article
-                id="hardware-implementation"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Hardware Implementation
-                </h2>
-                <p className="mt-4 text-base leading-relaxed text-[#424245] max-w-3xl">
-                  {project.hardwareImplementation}
-                </p>
-              </article>
-            )}
-
-            {/* 14. Software Implementation */}
-            {project.softwareImplementation && (
-              <article
-                id="software-implementation"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Software Implementation
-                </h2>
-                <p className="mt-4 text-base leading-relaxed text-[#424245] max-w-3xl">
-                  {project.softwareImplementation}
-                </p>
-              </article>
-            )}
-
-            {/* 15. Results and Testing */}
-            {project.resultsAndTesting && (
-              <article
-                id="results-testing"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Results and Testing
-                </h2>
-                <p className="mt-3 text-sm leading-relaxed text-[#515154] max-w-3xl">
-                  {project.resultsAndTesting.summary}
-                </p>
-
-                <div className="mt-6 rounded-xl border border-black/[0.07] bg-white overflow-x-auto">
-                  <table className="w-full text-left border-collapse text-sm">
-                    <thead>
-                      <tr className="border-b border-black/[0.07] bg-[#F5F5F7]/70 text-xs font-medium text-[#515154]">
-                        <th className="py-3.5 px-5">Test Scenario</th>
-                        <th className="py-3.5 px-5">Verification Method</th>
-                        <th className="py-3.5 px-5">Observed Behavior</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-black/[0.06]">
-                      {project.resultsAndTesting.scenarios.map((row) => (
-                        <tr key={row.testCase}>
-                          <td className="py-4 px-5 font-medium text-[#1D1D1F] align-top">
-                            {row.testCase}
-                          </td>
-                          <td className="py-4 px-5 text-[#515154] align-top">
-                            {row.verificationMethod}
-                          </td>
-                          <td className="py-4 px-5 text-[#424245] align-top">
-                            {row.observation}
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </article>
-            )}
-
-            {/* 16. Project Photographs & Screenshots */}
-            {project.gallery && project.gallery.length > 0 && (
-              <article
-                id="photographs"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Project Photographs and Screenshots
-                </h2>
-                <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {project.gallery.map((item) => (
-                    <figure
-                      key={item.src}
-                      className="group rounded-2xl border border-black/[0.07] bg-white overflow-hidden"
-                    >
+                  ) : resolvedHeroImage ? (
+                    <figure className="mt-10">
                       <button
                         type="button"
-                        onClick={() => setLightboxItem(item)}
-                        className="relative block w-full aspect-[16/10] bg-[#14161B] overflow-hidden cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
-                        aria-label={`Open full preview of ${item.caption}`}
+                        onClick={() =>
+                          setLightboxItem({
+                            src: resolvedHeroImage,
+                            alt: project.heroAlt ?? project.title,
+                            caption: project.heroAlt,
+                          })
+                        }
+                        className="group relative block w-full rounded-2xl overflow-hidden border border-white/[0.1] bg-[#111318] aspect-[16/9] max-h-[500px] cursor-zoom-in"
                       >
                         <ProjectImage
-                          src={item.src}
-                          alt={item.alt}
+                          src={resolvedHeroImage}
+                          alt={project.heroAlt ?? project.title}
                           title={project.title}
-                          className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                          loading="eager"
+                          className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.02]"
                         />
-                        <span className="absolute right-3 bottom-3 inline-flex items-center justify-center w-8 h-8 rounded-lg bg-black/65 text-white opacity-90 group-hover:opacity-100 transition-opacity">
+                        <span className="absolute right-3 bottom-3 inline-flex items-center justify-center w-8 h-8 rounded-lg bg-black/65 text-white">
                           <Maximize2 className="w-4 h-4" />
                         </span>
                       </button>
-                      <figcaption className="p-4 text-xs text-[#515154] leading-relaxed">
-                        {item.caption}
-                      </figcaption>
-                    </figure>
-                  ))}
-                </div>
-              </article>
-            )}
-
-            {/* 17. Demonstration Videos (Rendered only when available) */}
-            {project.demonstrationVideos && project.demonstrationVideos.length > 0 && (
-              <article
-                id="demonstration-videos"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Demonstration Videos
-                </h2>
-                <div className="mt-6 space-y-6">
-                  {project.demonstrationVideos.map((video) => (
-                    <div
-                      key={video.title}
-                      className="rounded-2xl border border-black/[0.07] bg-white p-6"
-                    >
-                      <h3 className="font-display text-base font-semibold text-[#1D1D1F]">
-                        {video.title}
-                      </h3>
-                      <p className="mt-2 text-sm text-[#515154]">{video.description}</p>
-                      {video.videoUrl && (
-                        <video controls className="mt-4 w-full rounded-xl">
-                          <source src={video.videoUrl} />
-                        </video>
+                      {project.heroAlt && (
+                        <figcaption className="mt-3 text-xs text-[#A1A1AA]">
+                          {project.heroAlt}
+                        </figcaption>
                       )}
-                    </div>
-                  ))}
+                    </figure>
+                  ) : null}
                 </div>
-              </article>
-            )}
+              </section>
 
-            {/* 18. Future Scope */}
-            {project.futureScope && project.futureScope.length > 0 && (
-              <article
-                id="future-scope"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  Future Scope
-                </h2>
-                <ul className="mt-5 space-y-3 max-w-3xl">
-                  {project.futureScope.map((item, idx) => (
-                    <li key={item} className="flex items-baseline gap-4 text-base text-[#424245]">
-                      <span className="font-mono text-xs text-[#6E6E73] tabular-nums shrink-0">
-                        0{idx + 1}.
-                      </span>
-                      <span className="leading-relaxed">{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            )}
+              {/* Showcase Body + Optional Right Table of Contents */}
+              <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 py-12 lg:py-16 flex items-start gap-12">
+                <div className="flex-1 min-w-0 max-w-4xl space-y-14">
+                  {/* Overview Markdown */}
+                  {project.overviewMarkdown && (
+                    <section aria-label="Project overview">
+                      <MarkdownRenderer
+                        content={project.overviewMarkdown}
+                        assetMap={project.assetMap}
+                        onSelectDoc={handleMarkdownDocLink}
+                        onImageClick={setLightboxItem}
+                      />
+                    </section>
+                  )}
 
-            {/* 19. References and Resources */}
-            {project.references && project.references.length > 0 && (
-              <article
-                id="references"
-                className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-              >
-                <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
-                  References and Resources
-                </h2>
-                <ul className="mt-5 divide-y divide-black/[0.06] rounded-xl border border-black/[0.07] bg-white">
-                  {project.references.map((ref) => (
-                    <li
-                      key={ref.title}
-                      className="p-4 px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  {/* Key Features */}
+                  {project.keyFeatures && project.keyFeatures.length > 0 && (
+                    <section
+                      id="showcase-features"
+                      className="scroll-mt-32 pt-10 border-t border-black/[0.06]"
                     >
-                      <div>
-                        <p className="text-sm font-medium text-[#1D1D1F]">{ref.title}</p>
-                        <p className="text-xs text-[#6E6E73] mt-0.5">{ref.source}</p>
+                      <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
+                        Key Features
+                      </h2>
+                      <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-5">
+                        {project.keyFeatures.map((feature) => (
+                          <div
+                            key={feature.title}
+                            className="rounded-xl border border-black/[0.07] bg-white p-6"
+                          >
+                            <h3 className="font-display text-base font-semibold text-[#1D1D1F]">
+                              {feature.title}
+                            </h3>
+                            <p className="mt-2 text-sm leading-relaxed text-[#515154]">
+                              {feature.description}
+                            </p>
+                          </div>
+                        ))}
                       </div>
-                      {ref.url && (
+                    </section>
+                  )}
+
+                  {/* Technology Stack */}
+                  {project.technologies.length > 0 && (
+                    <section
+                      id="showcase-stack"
+                      className="scroll-mt-32 pt-10 border-t border-black/[0.06]"
+                    >
+                      <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
+                        Technology Stack
+                      </h2>
+                      <p className="mt-4 font-mono text-sm text-[#2563EB] leading-relaxed">
+                        {project.technologies.join(' · ')}
+                      </p>
+                    </section>
+                  )}
+
+                  {/* System Architecture Preview */}
+                  {(project.architectureSummary || resolvedArchDiagram) && (
+                    <section
+                      id="showcase-architecture"
+                      className="scroll-mt-32 pt-10 border-t border-black/[0.06]"
+                    >
+                      <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
+                        System Architecture Preview
+                      </h2>
+                      {project.architectureSummary && (
+                        <p className="mt-4 text-base leading-relaxed text-[#424245]">
+                          {project.architectureSummary}
+                        </p>
+                      )}
+                      {resolvedArchDiagram && project.architectureDiagram && (
+                        <figure className="mt-6 rounded-2xl border border-black/[0.08] bg-white p-4 sm:p-6">
+                          <button
+                            type="button"
+                            onClick={() => openMediaLightbox(project.architectureDiagram!)}
+                            className="group relative block w-full overflow-hidden rounded-xl border border-black/[0.06] bg-white cursor-zoom-in"
+                          >
+                            <img
+                              src={resolvedArchDiagram}
+                              alt={project.architectureDiagram.alt}
+                              referrerPolicy="no-referrer"
+                              className="w-full h-auto"
+                            />
+                            <span className="absolute right-3 bottom-3 inline-flex items-center justify-center w-8 h-8 rounded-lg bg-black/65 text-white">
+                              <Maximize2 className="w-4 h-4" />
+                            </span>
+                          </button>
+                          {project.architectureDiagram.caption && (
+                            <figcaption className="mt-3 text-xs text-[#6E6E73] leading-relaxed">
+                              {project.architectureDiagram.caption}
+                            </figcaption>
+                          )}
+                        </figure>
+                      )}
+                    </section>
+                  )}
+
+                  {/* Screenshots & Visuals */}
+                  {project.gallery && project.gallery.length > 0 && (
+                    <section
+                      id="showcase-gallery"
+                      className="scroll-mt-32 pt-10 border-t border-black/[0.06]"
+                    >
+                      <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
+                        Screenshots &amp; Visuals
+                      </h2>
+                      <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {project.gallery.map((item) => {
+                          const resolved = resolveProjectAsset(item.src, project.assetMap);
+                          if (!resolved) return null;
+                          return (
+                            <figure
+                              key={item.src}
+                              className="group rounded-2xl border border-black/[0.07] bg-white overflow-hidden"
+                            >
+                              <button
+                                type="button"
+                                onClick={() => openMediaLightbox(item)}
+                                className="relative block w-full aspect-[16/10] bg-[#14161B] overflow-hidden cursor-zoom-in"
+                                aria-label={`Inspect ${item.alt}`}
+                              >
+                                <ProjectImage
+                                  src={resolved}
+                                  alt={item.alt}
+                                  title={project.title}
+                                  className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                                />
+                                <span className="absolute right-3 bottom-3 inline-flex items-center justify-center w-8 h-8 rounded-lg bg-black/65 text-white">
+                                  <Maximize2 className="w-4 h-4" />
+                                </span>
+                              </button>
+                              {item.caption && (
+                                <figcaption className="p-4 text-xs text-[#515154] leading-relaxed">
+                                  {item.caption}
+                                </figcaption>
+                              )}
+                            </figure>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Demonstration Videos */}
+                  {project.videos && project.videos.length > 0 && (
+                    <section
+                      id="showcase-videos"
+                      className="scroll-mt-32 pt-10 border-t border-black/[0.06]"
+                    >
+                      <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
+                        Demonstration Videos
+                      </h2>
+                      <div className="mt-6 space-y-6">
+                        {project.videos.map((video) => {
+                          const resolvedVideo = resolveProjectAsset(video.src, project.assetMap);
+                          return (
+                            <div
+                              key={video.title}
+                              className="rounded-2xl border border-black/[0.07] bg-white p-6"
+                            >
+                              <h3 className="font-display text-base font-semibold text-[#1D1D1F]">
+                                {video.title}
+                              </h3>
+                              {video.description && (
+                                <p className="mt-1.5 text-sm text-[#515154]">{video.description}</p>
+                              )}
+                              {resolvedVideo ? (
+                                <video controls className="mt-4 w-full rounded-xl bg-black">
+                                  <source src={resolvedVideo} />
+                                </video>
+                              ) : video.embedUrl ? (
+                                <iframe
+                                  src={video.embedUrl}
+                                  title={video.title}
+                                  className="mt-4 w-full aspect-[16/9] rounded-xl"
+                                  allowFullScreen
+                                />
+                              ) : null}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Downloadable PDFs */}
+                  {project.downloads && project.downloads.length > 0 && (
+                    <section
+                      id="showcase-downloads"
+                      className="scroll-mt-32 pt-10 border-t border-black/[0.06]"
+                    >
+                      <h2 className="font-display text-2xl font-semibold tracking-tight text-[#1D1D1F]">
+                        Downloadable Documents
+                      </h2>
+                      <div className="mt-5 divide-y divide-black/[0.06] rounded-xl border border-black/[0.07] bg-white">
+                        {project.downloads.map((doc) => {
+                          const resolvedPdf = resolveProjectAsset(doc.file, project.assetMap);
+                          if (!resolvedPdf) return null;
+                          return (
+                            <div
+                              key={doc.title}
+                              className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                            >
+                              <div>
+                                <p className="text-sm font-medium text-[#1D1D1F]">{doc.title}</p>
+                                {doc.description && (
+                                  <p className="text-xs text-[#6E6E73] mt-0.5">{doc.description}</p>
+                                )}
+                              </div>
+                              <a
+                                href={resolvedPdf}
+                                download
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-medium whitespace-nowrap shrink-0 transition-colors"
+                              >
+                                <FileDown className="w-3.5 h-3.5" />
+                                <span>Download PDF</span>
+                              </a>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Bottom Explore Documentation Banner */}
+                  {allChapters.length > 0 && (
+                    <section className="pt-10 border-t border-black/[0.06]">
+                      <div className="rounded-2xl bg-[#090B10] text-white p-7 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+                        <div>
+                          <p className="text-xs font-mono text-[#93C5FD]">
+                            Complete Technical Manual · {allChapters.length} Chapters
+                          </p>
+                          <h2 className="mt-2 font-display text-xl sm:text-2xl font-semibold tracking-tight">
+                            Ready to read the full documentation?
+                          </h2>
+                          <p className="mt-1.5 text-sm text-[#A1A1AA]">
+                            Browse hardware specs, setup instructions, architecture flowcharts, and
+                            API references in the sidebar or start from Chapter 1.
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => selectChapter(allChapters[0].slug)}
+                          className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-[#090B10] bg-white hover:bg-[#E4E4E7] rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0"
+                        >
+                          <span>Start Reading</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </section>
+                  )}
+
+                  {/* Other Published Projects */}
+                  {otherProjects.length > 0 && (
+                    <section className="pt-10 border-t border-black/[0.06]">
+                      <h2 className="font-display text-lg font-semibold text-[#1D1D1F] mb-5">
+                        More Published Projects
+                      </h2>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        {otherProjects.map((other) => (
+                          <Link
+                            key={other.id}
+                            to={`/projects/${other.slug}`}
+                            className="group rounded-xl border border-black/[0.07] bg-white p-5 hover:border-[#2563EB]/40 transition-colors flex items-center justify-between gap-4"
+                          >
+                            <div className="min-w-0">
+                              <p className="font-display text-base font-semibold text-[#1D1D1F] group-hover:text-[#2563EB] transition-colors truncate">
+                                {other.title}
+                              </p>
+                              <p className="mt-1 text-xs font-mono text-[#6E6E73] truncate">
+                                {other.technologies.slice(0, 3).join(' · ')}
+                              </p>
+                            </div>
+                            <ArrowRight className="w-4 h-4 text-[#6E6E73] group-hover:text-[#2563EB] shrink-0" />
+                          </Link>
+                        ))}
+                      </div>
+                    </section>
+                  )}
+                </div>
+
+                {/* Right Sidebar: Optional Table of Contents */}
+                {rightTocHeadings.length > 0 && (
+                  <aside className="hidden xl:block w-60 shrink-0 sticky top-[8.25rem]">
+                    <p className="text-xs font-mono font-semibold text-[#1D1D1F] mb-3">
+                      On this page
+                    </p>
+                    <ul className="space-y-1.5 border-l border-black/[0.08]">
+                      {rightTocHeadings.map((heading) => {
+                        const isActive = activeHeadingId === heading.id;
+                        return (
+                          <li key={heading.id}>
+                            <a
+                              href={`#${heading.id}`}
+                              onClick={() => setActiveHeadingId(heading.id)}
+                              className={`block py-1 pr-2 text-xs leading-snug transition-colors ${
+                                heading.level === 3 ? 'pl-6' : 'pl-3.5'
+                              } ${
+                                isActive
+                                  ? 'text-[#2563EB] font-medium border-l-2 border-[#2563EB] -ml-[1.5px]'
+                                  : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                              }`}
+                            >
+                              {heading.text}
+                            </a>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </aside>
+                )}
+              </div>
+            </>
+          ) : (
+            /* Active Documentation Chapter View + Optional Right ToC */
+            <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-12 py-10 lg:py-14 flex items-start gap-12">
+              <article className="flex-1 min-w-0 max-w-4xl">
+                <div className="flex flex-wrap items-center justify-between gap-4 pb-6 mb-8 border-b border-black/[0.08]">
+                  <button
+                    type="button"
+                    onClick={selectOverview}
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-[#2563EB] hover:text-[#1D4ED8] cursor-pointer"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                    <span>Back to Showcase Overview</span>
+                  </button>
+
+                  <div className="flex items-center gap-3 text-xs font-mono text-[#6E6E73] tabular-nums">
+                    <span>
+                      Chapter {activeChapterIndex + 1} of {allChapters.length}
+                    </span>
+                    {activeChapter.isExternal && activeChapter.externalUrl && (
+                      <>
+                        <span aria-hidden="true">·</span>
                         <a
-                          href={ref.url}
+                          href={activeChapter.externalUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-medium text-[#2563EB] hover:text-[#1D4ED8] whitespace-nowrap shrink-0"
+                          className="inline-flex items-center gap-1 text-[#2563EB] hover:underline"
                         >
-                          <span>Open resource</span>
-                          <ArrowUpRight className="w-3.5 h-3.5" />
+                          <span>Source File</span>
+                          <ArrowUpRight className="w-3 h-3" />
                         </a>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </article>
-            )}
-
-            {/* 20. GitHub Repository Section */}
-            <article
-              id="repository"
-              className="scroll-mt-32 pt-12 border-t border-black/[0.06]"
-            >
-              <div className="rounded-2xl bg-[#09090D] text-white p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
-                <div>
-                  <p className="text-xs font-mono text-[#93C5FD]">Source Code &amp; Releases</p>
-                  <h2 className="mt-2 font-display text-2xl font-semibold tracking-tight">
-                    Access Repository on GitHub
-                  </h2>
-                  <p className="mt-2 text-sm text-[#A1A1AA] max-w-xl">
-                    Inspect source files, commits, and documentation for {project.title} in its
-                    dedicated repository.
-                  </p>
+                      </>
+                    )}
+                  </div>
                 </div>
 
-                <a
-                  href={project.githubUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 px-5 py-3 text-sm font-medium text-[#09090D] bg-white hover:bg-[#E4E4E7] rounded-xl transition-colors whitespace-nowrap shrink-0"
+                <MarkdownRenderer
+                  content={activeChapter.content}
+                  assetMap={project.assetMap}
+                  onSelectDoc={handleMarkdownDocLink}
+                  onImageClick={setLightboxItem}
+                />
+
+                {/* Previous / Next Chapter Footer Navigation */}
+                <nav
+                  aria-label="Chapter pagination"
+                  className="mt-14 pt-8 border-t border-black/[0.08] grid grid-cols-1 sm:grid-cols-2 gap-4"
                 >
-                  <span>{project.githubLabel}</span>
-                  <ArrowUpRight className="w-4 h-4" />
-                </a>
-              </div>
-            </article>
-
-            {/* Explore Other Projects */}
-            {otherProjects.length > 0 && (
-              <div className="pt-12 border-t border-black/[0.06]">
-                <h2 className="font-display text-lg font-semibold text-[#1D1D1F] mb-5">
-                  More Projects in ProjectHub
-                </h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  {otherProjects.map((other) => (
-                    <Link
-                      key={other.id}
-                      to={`/projects/${other.slug}`}
-                      className="group rounded-xl border border-black/[0.07] bg-white p-5 hover:border-[#2563EB]/40 transition-colors flex items-center justify-between gap-4"
+                  {prevChapter ? (
+                    <button
+                      type="button"
+                      onClick={() => selectChapter(prevChapter.slug)}
+                      className="group text-left rounded-xl border border-black/[0.08] bg-white p-5 hover:border-[#2563EB]/40 transition-colors cursor-pointer"
                     >
-                      <div className="min-w-0">
-                        <p className="font-display text-base font-semibold text-[#1D1D1F] group-hover:text-[#2563EB] transition-colors truncate">
-                          {other.title}
-                        </p>
-                        <p className="mt-1 text-xs font-mono text-[#6E6E73] truncate">
-                          {other.technologies.slice(0, 3).join(' · ')}
-                        </p>
-                      </div>
-                      <ArrowRight className="w-4 h-4 text-[#6E6E73] group-hover:text-[#2563EB] shrink-0 transition-transform group-hover:translate-x-1" />
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
+                      <span className="text-[11px] font-mono text-[#6E6E73]">Previous Chapter</span>
+                      <span className="mt-1.5 flex items-center gap-2 font-display text-sm font-semibold text-[#1D1D1F] group-hover:text-[#2563EB]">
+                        <ArrowLeft className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{prevChapter.title}</span>
+                      </span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={selectOverview}
+                      className="group text-left rounded-xl border border-black/[0.08] bg-white p-5 hover:border-[#2563EB]/40 transition-colors cursor-pointer"
+                    >
+                      <span className="text-[11px] font-mono text-[#6E6E73]">Previous</span>
+                      <span className="mt-1.5 flex items-center gap-2 font-display text-sm font-semibold text-[#1D1D1F] group-hover:text-[#2563EB]">
+                        <ArrowLeft className="w-4 h-4 shrink-0" />
+                        <span>Showcase Overview</span>
+                      </span>
+                    </button>
+                  )}
+
+                  {nextChapter && (
+                    <button
+                      type="button"
+                      onClick={() => selectChapter(nextChapter.slug)}
+                      className="group text-right rounded-xl border border-black/[0.08] bg-white p-5 hover:border-[#2563EB]/40 transition-colors cursor-pointer sm:col-start-2"
+                    >
+                      <span className="text-[11px] font-mono text-[#6E6E73]">Next Chapter</span>
+                      <span className="mt-1.5 flex items-center justify-end gap-2 font-display text-sm font-semibold text-[#1D1D1F] group-hover:text-[#2563EB]">
+                        <span className="truncate">{nextChapter.title}</span>
+                        <ArrowRight className="w-4 h-4 shrink-0" />
+                      </span>
+                    </button>
+                  )}
+                </nav>
+              </article>
+
+              {/* Right Sidebar: Chapter Table of Contents */}
+              {rightTocHeadings.length > 0 && (
+                <aside className="hidden xl:block w-60 shrink-0 sticky top-[8.25rem]">
+                  <p className="text-xs font-mono font-semibold text-[#1D1D1F] mb-3">
+                    On this page
+                  </p>
+                  <ul className="space-y-1.5 border-l border-black/[0.08]">
+                    {rightTocHeadings.map((heading) => {
+                      const isActive = activeHeadingId === heading.id;
+                      return (
+                        <li key={heading.id}>
+                          <a
+                            href={`#${heading.id}`}
+                            onClick={() => setActiveHeadingId(heading.id)}
+                            className={`block py-1 pr-2 text-xs leading-snug transition-colors ${
+                              heading.level === 3 ? 'pl-6' : 'pl-3.5'
+                            } ${
+                              isActive
+                                ? 'text-[#2563EB] font-medium border-l-2 border-[#2563EB] -ml-[1.5px]'
+                                : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                            }`}
+                          >
+                            {heading.text}
+                          </a>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </aside>
+              )}
             </div>
-          </section>
+          )}
         </div>
       </div>
 
@@ -964,11 +1137,11 @@ export function ProjectDetailPage() {
             initial={{opacity: 0}}
             animate={{opacity: 1}}
             exit={{opacity: 0}}
-            transition={{duration: 0.18}}
-            className="fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex items-center justify-center p-6"
+            transition={{duration: 0.16}}
+            className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-6"
             role="dialog"
             aria-modal="true"
-            aria-label={lightboxItem.caption}
+            aria-label={lightboxItem.caption || lightboxItem.alt}
             onClick={() => setLightboxItem(null)}
           >
             <button
@@ -980,10 +1153,7 @@ export function ProjectDetailPage() {
               <X className="w-5 h-5" />
             </button>
 
-            <div
-              className="max-w-5xl w-full"
-              onClick={(event) => event.stopPropagation()}
-            >
+            <div className="max-w-5xl w-full" onClick={(event) => event.stopPropagation()}>
               <div className="rounded-2xl overflow-hidden bg-[#111318] border border-white/10 max-h-[78vh]">
                 <ProjectImage
                   src={lightboxItem.src}
@@ -992,7 +1162,11 @@ export function ProjectDetailPage() {
                   className="w-full h-full max-h-[78vh] object-contain"
                 />
               </div>
-              <p className="mt-4 text-sm text-[#E4E4E7] text-center">{lightboxItem.caption}</p>
+              {(lightboxItem.caption || lightboxItem.alt) && (
+                <p className="mt-4 text-sm text-[#E4E4E7] text-center">
+                  {lightboxItem.caption || lightboxItem.alt}
+                </p>
+              )}
             </div>
           </motion.div>
         )}

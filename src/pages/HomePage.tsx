@@ -28,13 +28,13 @@ export function HomePage() {
     <main id="top">
       <SeoHead
         title="ProjectHub — Engineering Showcase by vnitrnd"
-        description="Explore software, wireless communication, and power electronics engineering projects with structured technical documentation from vnitrnd."
+        description="Explore engineering projects and structured technical documentation from the vnitrnd GitHub organization."
         jsonLd={{
           '@context': 'https://schema.org',
           '@type': 'CollectionPage',
           name: 'ProjectHub',
           description:
-            'Engineering portfolio and technical documentation showcase for software, wireless, and hardware projects developed under vnitrnd.',
+            'Engineering portfolio and dynamic technical documentation showcase for systems developed under vnitrnd.',
           publisher: {
             '@type': 'Organization',
             name: 'vnitrnd',
@@ -160,7 +160,7 @@ export function HomePage() {
                 <div className="absolute bottom-0 inset-x-0 p-6 flex items-end justify-between gap-4">
                   <div>
                     <p className="text-xs font-mono text-[#D4D4D8]">
-                      Software · Wireless Systems · Power Hardware
+                      Software · Hardware · Embedded Control
                     </p>
                     <p className="mt-1 font-display text-sm font-medium text-white">
                       Structured technical documentation for every release
@@ -184,7 +184,10 @@ export function HomePage() {
               </h2>
               <p className="mt-3 text-base text-[#515154] leading-relaxed">
                 A curated selection from the vnitrnd engineering catalog. Open the Explore Projects
-                menu in the top bar to search and browse all {allProjects.length} documented projects.
+                menu in the top bar to search and browse{' '}
+                {allProjects.length === 1
+                  ? 'the published project documentation.'
+                  : `all ${allProjects.length} documented projects.`}
               </p>
             </div>
 
@@ -200,7 +203,12 @@ export function HomePage() {
 
           <div className="mt-12 grid grid-cols-1 lg:grid-cols-2 gap-8">
             {curatedFeatured.map((project, index) => (
-              <FeaturedProjectCard key={project.id} project={project} index={index} />
+              <FeaturedProjectCard
+                key={project.id}
+                project={project}
+                index={index}
+                spanFull={curatedFeatured.length === 1}
+              />
             ))}
           </div>
         </div>
@@ -284,20 +292,19 @@ export function HomePage() {
 
             <div className="lg:col-span-7 space-y-5 text-base leading-relaxed text-[#A1A1AA]">
               <p>
-                ProjectHub provides a clean public window into software applications, wireless
-                communication testbeds, and hardware converter prototypes developed under the
-                vnitrnd GitHub organization.
+                ProjectHub provides a clean public window into software systems, embedded
+                controllers, and hardware prototypes developed under the vnitrnd GitHub
+                organization.
               </p>
               <p>
-                Every entry follows a consistent technical documentation structure—spanning problem
-                statement, system architecture, block diagrams, methodology, and repository links—so
-                visitors, collaborators, and reviewers can evaluate each system clearly without
-                digging through scattered files.
+                Every published project includes a showcase overview alongside its own flexible
+                Markdown documentation—spanning system architecture diagrams, mathematical equations,
+                setup manuals, API references, and direct repository links.
               </p>
               <p>
-                Content is driven by a decoupled structured data layer, enabling new projects to be
-                added cleanly or synchronized from an internal management workflow without modifying
-                page templates or routing.
+                Content is driven by automatic folder discovery and selective publishing flags, so
+                future projects can be added simply by creating a project folder without editing
+                React routes or page templates.
               </p>
             </div>
           </div>

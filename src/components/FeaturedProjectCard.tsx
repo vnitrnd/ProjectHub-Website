@@ -2,6 +2,7 @@ import {Link} from 'react-router-dom';
 import {motion} from 'motion/react';
 import {ArrowRight} from 'lucide-react';
 import {ProjectRecord} from '../types/project';
+import {resolveProjectAsset} from '../utils/markdown';
 import {ProjectImage} from './ProjectImage';
 
 interface FeaturedProjectCardProps {
@@ -16,6 +17,8 @@ export function FeaturedProjectCard({
   spanFull = false,
 }: FeaturedProjectCardProps) {
   const isLead = spanFull && index === 0;
+  const heroSrc = resolveProjectAsset(project.heroImage, project.assetMap) ?? '';
+  const heroAlt = project.heroAlt ?? project.title;
 
   if (isLead) {
     return (
@@ -30,8 +33,8 @@ export function FeaturedProjectCard({
         <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
           <div className="lg:col-span-7 aspect-[4/3] lg:aspect-auto lg:min-h-[420px] overflow-hidden bg-[#14161B]">
             <ProjectImage
-              src={project.coverImage}
-              alt={project.coverAlt}
+              src={heroSrc}
+              alt={heroAlt}
               title={project.title}
               loading="eager"
               className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
@@ -85,8 +88,8 @@ export function FeaturedProjectCard({
     >
       <div className="aspect-[4/3] overflow-hidden bg-[#14161B]">
         <ProjectImage
-          src={project.coverImage}
-          alt={project.coverAlt}
+          src={heroSrc}
+          alt={heroAlt}
           title={project.title}
           className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
         />

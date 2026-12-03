@@ -1,0 +1,75 @@
+{
+  "id": "doc-sign",
+  "slug": "doc-sign",
+  "title": "Remote Document Signing App (DocSign)",
+  "tagline": "An Android-to-host workflow for capturing a physical document, preparing a handwritten signature, and reproducing it on paper with a Bachin TA4 XY pen plotter.",
+  "shortDescription": "Automatic signature pipeline combining an Android Jetpack Compose client, Windows OpenCV/WebRTC host controller, Node.js job relay, and Bachin TA4 XY pen plotter.",
+  "published": true,
+  "featured": true,
+  "publishedAt": "2026-12-03",
+  "githubUrl": "https://github.com/vnitrnd/Doc_sign",
+  "githubLabel": "github.com/vnitrnd/Doc_sign",
+  "heroImage": "assets/docsign-cover.jpg",
+  "heroAlt": "Workstation displaying remote document signing interface alongside a laptop",
+  "technologies": [
+    "Kotlin",
+    "Jetpack Compose",
+    "Python",
+    "OpenCV",
+    "WebRTC",
+    "Node.js",
+    "WebSockets",
+    "GRBL"
+  ],
+  "keyFeatures": [
+    {
+      "title": "Live WebRTC Camera Streaming",
+      "description": "Windows host captures physical paper through a DirectShow USB camera via OpenCV and streams live frames to the Android app over aiortc WebRTC."
+    },
+    {
+      "title": "Page Capture & Corner Adjustment",
+      "description": "Detects page boundaries on the host and lets the user adjust the four crop corners and preview the document before signing."
+    },
+    {
+      "title": "Handwritten Signature & Normalized Coordinates",
+      "description": "Captures touch or stylus signature strokes in Kotlin/Jetpack Compose and normalizes page coordinates to 595 × 842 points."
+    },
+    {
+      "title": "GRBL XY Pen Plotter Execution",
+      "description": "Windows host polls pending document jobs from the Node.js backend, converts stroke coordinates into G-code, and drives a Bachin TA4 plotter at 115200 baud."
+    }
+  ],
+  "architectureSummary": "Camera video travels from the Windows host (OpenCV + aiortc) to the Android client (com.docsign.app) via WebRTC, while the Node.js server relays WebSocket SDP/ICE signaling and coordinates REST document jobs (/api/documents/*) for G-code execution on the Bachin TA4 plotter.",
+  "architectureDiagram": {
+    "src": "assets/docsign-architecture.svg",
+    "alt": "DocSign end-to-end system architecture linking USB camera, Windows host controller, WebRTC, Node.js signaling and job backend, Android app, and Bachin TA4 XY plotter",
+    "caption": "End-to-end signal and job pipeline between the Android client, Node.js backend, Windows host controller, and Bachin TA4 XY pen plotter."
+  },
+  "gallery": [
+    {
+      "src": "assets/docsign-cover.jpg",
+      "alt": "Tablet signature preparation workstation",
+      "caption": "Representative showcase view of signature capture and document alignment workflow."
+    },
+    {
+      "src": "assets/docsign-workstation.jpg",
+      "alt": "Engineering workstation monitor showing document verification timeline",
+      "caption": "Representative desktop controller and job monitoring workstation."
+    }
+  ],
+  "documentationOrder": [
+    "01-project-overview.md",
+    "02-hardware-requirements.md",
+    "03-software-requirements.md",
+    "04-host-setup.md",
+    "05-android-setup.md",
+    "06-backend-setup.md",
+    "07-plotter-setup.md",
+    "08-system-architecture.md",
+    "09-working-principle.md",
+    "10-application-workflow.md",
+    "11-api-reference.md",
+    "12-troubleshooting-testing.md",
+    "IMAGE-EVIDENCE-GUIDE.md"
+  ]
+}

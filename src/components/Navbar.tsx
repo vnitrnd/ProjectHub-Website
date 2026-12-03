@@ -4,6 +4,7 @@ import {AnimatePresence, motion} from 'motion/react';
 import {ArrowRight, ChevronDown, Menu, Search, X} from 'lucide-react';
 import {projectService} from '../data/projectService';
 import {useProjectsMenu} from '../context/MenuContext';
+import {resolveProjectAsset} from '../utils/markdown';
 import {ProjectImage} from './ProjectImage';
 
 export function Navbar() {
@@ -367,8 +368,13 @@ export function Navbar() {
                   <div className="col-span-3">
                     <div className="rounded-xl overflow-hidden border border-white/10 bg-[#121620] aspect-[16/10]">
                       <ProjectImage
-                        src={spotlightProject.coverImage}
-                        alt={spotlightProject.coverAlt}
+                        src={
+                          resolveProjectAsset(
+                            spotlightProject.heroImage,
+                            spotlightProject.assetMap
+                          ) ?? ''
+                        }
+                        alt={spotlightProject.heroAlt ?? spotlightProject.title}
                         title={spotlightProject.title}
                         loading="eager"
                         className="w-full h-full object-cover"

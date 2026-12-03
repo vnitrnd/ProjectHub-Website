@@ -44,8 +44,8 @@ export function Footer() {
               ProjectHub
             </Link>
             <p className="mt-3 text-sm leading-relaxed text-[#6E6E73]">
-              Public engineering portfolio and technical documentation showcase for software,
-              wireless systems, and power hardware projects developed under vnitrnd.
+              Public engineering portfolio and structured technical documentation hub for systems
+              built under the vnitrnd GitHub organization.
             </p>
           </div>
 

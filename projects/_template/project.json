@@ -1,0 +1,38 @@
+{
+  "id": "your-project-id",
+  "slug": "your-project-slug",
+  "title": "Your Project Title",
+  "tagline": "Concise one-line introduction shown on the project showcase hero.",
+  "shortDescription": "One-sentence summary displayed on project cards and preview menus.",
+  "published": false,
+  "featured": true,
+  "publishedAt": "2026-12-03",
+  "githubUrl": "https://github.com/vnitrnd/your-repo",
+  "githubLabel": "github.com/vnitrnd/your-repo",
+  "heroImage": "assets/cover.jpg",
+  "heroAlt": "Descriptive alt text for your project cover image",
+  "technologies": [
+    "Technology 1",
+    "Technology 2",
+    "Technology 3"
+  ],
+  "keyFeatures": [
+    {
+      "title": "Primary Capability",
+      "description": "Describe what this capability accomplishes."
+    }
+  ],
+  "architectureSummary": "Brief summary of how major system components communicate.",
+  "architectureDiagram": {
+    "src": "assets/architecture.svg",
+    "alt": "System architecture diagram",
+    "caption": "Architecture overview caption."
+  },
+  "gallery": [],
+  "videos": [],
+  "downloads": [],
+  "documentationOrder": [
+    "01-getting-started.md",
+    "02-architecture.md"
+  ]
+}

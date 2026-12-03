@@ -2,6 +2,7 @@ import {Link} from 'react-router-dom';
 import {motion} from 'motion/react';
 import {ArrowRight} from 'lucide-react';
 import {ProjectRecord} from '../types/project';
+import {resolveProjectAsset} from '../utils/markdown';
 import {ProjectImage} from './ProjectImage';
 
 interface ProjectCardProps {
@@ -10,6 +11,8 @@ interface ProjectCardProps {
 }
 
 export function ProjectCard({project, index = 0}: ProjectCardProps) {
+  const heroSrc = resolveProjectAsset(project.heroImage, project.assetMap) ?? '';
+  const heroAlt = project.heroAlt ?? project.title;
   return (
     <motion.article
       initial={{opacity: 0, y: 14}}
@@ -24,8 +27,8 @@ export function ProjectCard({project, index = 0}: ProjectCardProps) {
         className="block aspect-[4/3] overflow-hidden bg-[#14161B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB]"
       >
         <ProjectImage
-          src={project.coverImage}
-          alt={project.coverAlt}
+          src={heroSrc}
+          alt={heroAlt}
           title={project.title}
           className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
         />
@@ -36,7 +39,11 @@ export function ProjectCard({project, index = 0}: ProjectCardProps) {
           <div className="flex items-center gap-2 text-xs text-[#6E6E73] tabular-nums">
             <time dateTime={project.publishedAt}>{project.publishedAt}</time>
             <span aria-hidden="true">·</span>
-            <span>{project.documentationStatus === 'verified' ? 'Verified Docs' : 'Showcase Record'}</span>
+            <span>
+              {project.chapters.length > 0
+                ? `${project.chapters.length} Docs`
+                : 'Overview'}
+            </span>
           </div>
 
           <h3 className="mt-2.5 font-display text-lg font-semibold tracking-tight text-[#1D1D1F] text-balance">

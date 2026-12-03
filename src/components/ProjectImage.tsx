@@ -16,9 +16,10 @@ export function ProjectImage({
   className = 'w-full h-full object-cover',
   loading = 'lazy',
 }: ProjectImageProps) {
-  const [hasError, setHasError] = useState(false);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const hasError = !src || failedSrc === src;
 
-  if (hasError || !src) {
+  if (hasError) {
     return (
       <div
         className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#14161B] to-[#1E222A] text-neutral-300 p-6 text-center"
@@ -35,11 +36,12 @@ export function ProjectImage({
 
   return (
     <img
+      key={src}
       src={src}
       alt={alt}
       loading={loading}
       referrerPolicy="no-referrer"
-      onError={() => setHasError(true)}
+      onError={() => setFailedSrc(src)}
       className={className}
     />
   );

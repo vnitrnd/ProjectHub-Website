@@ -1,108 +1,83 @@
-export type DiagramKey =
-  | 'doc-sign-arch'
-  | 'doc-sign-flow'
-  | 'face-5g-arch'
-  | 'face-5g-flow'
-  | 'power-conv-arch'
-  | 'power-conv-control';
+export interface DocHeading {
+  id: string;
+  text: string;
+  level: 2 | 3;
+}
+
+export interface DocumentationChapter {
+  slug: string;
+  fileName: string;
+  title: string;
+  content: string;
+  headings: DocHeading[];
+  isExternal?: boolean;
+  externalUrl?: string;
+}
 
 export interface ProjectFeature {
   title: string;
   description: string;
 }
 
-export interface ProjectRequirement {
-  item: string;
-  role: string;
-}
-
-export interface TechnologyLayer {
-  layer: string;
-  tools: string[];
-  rationale: string;
-}
-
-export interface ArchitectureComponent {
-  name: string;
-  responsibility: string;
-}
-
-export interface BlockDiagramItem {
-  id: string;
-  title: string;
-  caption: string;
-  diagramKey: DiagramKey;
-}
-
-export interface MethodologyPhase {
-  phase: string;
-  summary: string;
-}
-
-export interface TestingScenario {
-  testCase: string;
-  verificationMethod: string;
-  observation: string;
-}
-
-export interface ProjectGalleryItem {
+export interface ProjectMediaItem {
   src: string;
   alt: string;
-  caption: string;
-  isRepresentative?: boolean;
+  caption?: string;
 }
 
 export interface ProjectVideoItem {
   title: string;
-  description: string;
+  description?: string;
+  src?: string;
   embedUrl?: string;
-  videoUrl?: string;
 }
 
-export interface ProjectReference {
+export interface ProjectDownloadItem {
   title: string;
-  source: string;
-  url?: string;
+  description?: string;
+  file: string;
 }
 
-export interface ProjectRecord {
-  id: string;
-  title: string;
+export interface ExternalDocSource {
   slug: string;
+  title: string;
+  path: string;
+}
+
+export interface ExternalDocsConfig {
+  rawBaseUrl: string;
+  files: ExternalDocSource[];
+}
+
+export interface ProjectConfig {
+  id: string;
+  slug: string;
+  title: string;
+  tagline: string;
   shortDescription: string;
-  introduction: string;
-  overview: string;
-  coverImage: string;
-  coverAlt: string;
-  coverIsRepresentative?: boolean;
-  technologies: string[];
-  featured: boolean;
+  published: boolean;
+  featured?: boolean;
   publishedAt: string;
   githubUrl: string;
-  githubLabel: string;
-  documentationStatus: 'demonstration' | 'verified';
-  documentationNote: string;
-  problemStatement?: string;
-  objectives?: string[];
+  githubLabel?: string;
+  heroImage?: string;
+  heroAlt?: string;
+  heroVideo?: ProjectVideoItem;
+  technologies: string[];
   keyFeatures?: ProjectFeature[];
-  hardwareRequirements?: ProjectRequirement[];
-  softwareRequirements?: ProjectRequirement[];
-  technologyStack?: TechnologyLayer[];
-  systemArchitecture?: {
-    summary: string;
-    components: ArchitectureComponent[];
-  };
-  blockDiagrams?: BlockDiagramItem[];
-  workingPrinciple?: string;
-  methodology?: MethodologyPhase[];
-  hardwareImplementation?: string;
-  softwareImplementation?: string;
-  resultsAndTesting?: {
-    summary: string;
-    scenarios: TestingScenario[];
-  };
-  gallery?: ProjectGalleryItem[];
-  demonstrationVideos?: ProjectVideoItem[];
-  futureScope?: string[];
-  references?: ProjectReference[];
+  architectureSummary?: string;
+  architectureDiagram?: ProjectMediaItem;
+  gallery?: ProjectMediaItem[];
+  videos?: ProjectVideoItem[];
+  downloads?: ProjectDownloadItem[];
+  documentationOrder?: string[];
+  externalDocs?: ExternalDocsConfig;
+}
+
+export interface ProjectRecord extends ProjectConfig {
+  folderName: string;
+  overviewMarkdown: string;
+  overviewHeadings: DocHeading[];
+  chapters: DocumentationChapter[];
+  assetMap: Record<string, string>;
 }
