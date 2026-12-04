@@ -41,7 +41,7 @@ export function FeaturedProjectCard({
             />
           </div>
 
-          <div className="lg:col-span-5 p-8 lg:p-10 flex flex-col justify-between">
+          <div className="lg:col-span-5 p-5 sm:p-8 lg:p-10 flex flex-col justify-between">
             <div>
               <div className="flex items-center gap-2 text-xs text-[#6E6E73] tabular-nums">
                 <span>Featured Project</span>
@@ -49,7 +49,7 @@ export function FeaturedProjectCard({
                 <time dateTime={project.publishedAt}>{project.publishedAt}</time>
               </div>
 
-              <h3 className="mt-4 font-display text-2xl lg:text-3xl font-semibold tracking-tight text-[#1D1D1F] text-balance">
+              <h3 className="mt-4 font-display text-xl sm:text-2xl lg:text-3xl font-semibold tracking-tight text-[#1D1D1F] text-balance">
                 {project.title}
               </h3>
 
@@ -62,10 +62,10 @@ export function FeaturedProjectCard({
               </p>
             </div>
 
-            <div className="mt-8 pt-6 border-t border-black/[0.06] flex items-center justify-between gap-4">
+            <div className="mt-8 pt-5 border-t border-black/[0.06] flex items-center justify-between gap-4">
               <Link
                 to={`/projects/${project.slug}`}
-                className="inline-flex items-center gap-2 text-sm font-medium text-[#2563EB] hover:text-[#1D4ED8] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-sm"
+                className="inline-flex items-center gap-2 min-h-[44px] text-sm font-medium text-[#2563EB] hover:text-[#1D4ED8] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-sm"
               >
                 <span>View Project</span>
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
@@ -95,7 +95,7 @@ export function FeaturedProjectCard({
         />
       </div>
 
-      <div className="p-8 flex-1 flex flex-col justify-between">
+      <div className="p-5 sm:p-8 flex-1 flex flex-col justify-between">
         <div>
           <div className="flex items-center gap-2 text-xs text-[#6E6E73] tabular-nums">
             <span>Featured Project</span>
@@ -116,10 +116,10 @@ export function FeaturedProjectCard({
           </p>
         </div>
 
-        <div className="mt-7 pt-5 border-t border-black/[0.06] flex items-center justify-between gap-4">
+        <div className="mt-6 pt-4 border-t border-black/[0.06] flex items-center justify-between gap-4">
           <Link
             to={`/projects/${project.slug}`}
-            className="inline-flex items-center gap-2 text-sm font-medium text-[#2563EB] hover:text-[#1D4ED8] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-sm"
+            className="inline-flex items-center gap-2 min-h-[44px] text-sm font-medium text-[#2563EB] hover:text-[#1D4ED8] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-sm"
           >
             <span>View Project</span>
             <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />

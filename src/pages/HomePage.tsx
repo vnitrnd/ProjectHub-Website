@@ -1,9 +1,8 @@
 import {useMemo, useState} from 'react';
 import {Link} from 'react-router-dom';
 import {motion, AnimatePresence} from 'motion/react';
-import {ArrowRight, ChevronDown} from 'lucide-react';
+import {ArrowRight} from 'lucide-react';
 import {projectService} from '../data/projectService';
-import {useProjectsMenu} from '../context/MenuContext';
 import {FeaturedProjectCard} from '../components/FeaturedProjectCard';
 import {ProjectImage} from '../components/ProjectImage';
 import {SeoHead} from '../components/SeoHead';
@@ -11,21 +10,15 @@ import {SeoHead} from '../components/SeoHead';
 export function HomePage() {
   const allProjects = useMemo(() => projectService.getAllProjects(), []);
   // Show only a curated few projects on the main landing page;
-  // full project discovery lives in the top-bar Explore Projects dropdown.
+  // full project discovery lives on the dedicated /projects page.
   const curatedFeatured = useMemo(() => projectService.getFeaturedProjects().slice(0, 2), []);
   const recentProjects = useMemo(() => projectService.getRecentProjects(2), []);
-  const {openProjectsMenu} = useProjectsMenu();
 
   const [activeHeroIndex, setActiveHeroIndex] = useState(0);
   const activeHeroProject = curatedFeatured[activeHeroIndex] ?? allProjects[0];
 
-  const handleOpenMenu = () => {
-    window.scrollTo({top: 0, behavior: 'smooth'});
-    openProjectsMenu();
-  };
-
   return (
-    <main id="top">
+    <main id="top" className="overflow-x-clip">
       <SeoHead
         title="ProjectHub — Engineering Showcase by vnitrnd"
         description="Explore engineering projects and structured technical documentation from the vnitrnd GitHub organization."
@@ -45,7 +38,7 @@ export function HomePage() {
 
       {/* Hero Section */}
       <section className="bg-[#06070A] text-white border-b border-white/[0.08]">
-        <div className="max-w-7xl mx-auto px-6 pt-16 pb-20 lg:pt-24 lg:pb-28">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 pt-12 pb-16 sm:pt-16 sm:pb-20 lg:pt-24 lg:pb-28">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-14 items-stretch">
             <motion.div
               initial={{opacity: 0, y: 16}}
@@ -69,14 +62,13 @@ export function HomePage() {
                 </p>
 
                 <div className="mt-9 flex flex-wrap items-center gap-4">
-                  <button
-                    type="button"
-                    onClick={handleOpenMenu}
-                    className="inline-flex items-center gap-2 px-6 py-3 text-sm font-medium text-white bg-[#2563EB] hover:bg-[#1D4ED8] rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]"
+                  <Link
+                    to="/projects"
+                    className="inline-flex items-center gap-2 min-h-[44px] px-6 py-3 text-sm font-medium text-white bg-[#2563EB] hover:bg-[#1D4ED8] rounded-xl transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60A5FA]"
                   >
                     <span>Explore Projects</span>
-                    <ChevronDown className="w-4 h-4" />
-                  </button>
+                    <ArrowRight className="w-4 h-4" />
+                  </Link>
                 </div>
               </div>
 
@@ -174,8 +166,8 @@ export function HomePage() {
       </section>
 
       {/* Curated Featured Projects (Shows only selected highlights on the main page) */}
-      <section id="featured" className="bg-[#F5F5F7] py-20 lg:py-24 border-b border-black/[0.06]">
-        <div className="max-w-7xl mx-auto px-6">
+      <section id="featured" className="bg-[#F5F5F7] py-16 sm:py-20 lg:py-24 border-b border-black/[0.06]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div className="max-w-2xl">
               <p className="text-xs font-mono text-[#2563EB]">Selected Showcase</p>
@@ -183,22 +175,21 @@ export function HomePage() {
                 Featured Projects
               </h2>
               <p className="mt-3 text-base text-[#515154] leading-relaxed">
-                A curated selection from the vnitrnd engineering catalog. Open the Explore Projects
-                menu in the top bar to search and browse{' '}
+                A curated selection from the vnitrnd engineering catalog. Open the dedicated
+                Projects directory to search, filter, and browse{' '}
                 {allProjects.length === 1
-                  ? 'the published project documentation.'
+                  ? 'published project documentation.'
                   : `all ${allProjects.length} documented projects.`}
               </p>
             </div>
 
-            <button
-              type="button"
-              onClick={handleOpenMenu}
-              className="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-medium text-[#1D1D1F] bg-white hover:bg-[#E8E8ED] border border-black/[0.08] rounded-xl transition-colors cursor-pointer whitespace-nowrap shrink-0 self-start md:self-auto"
+            <Link
+              to="/projects"
+              className="inline-flex items-center gap-2 min-h-[44px] px-4 py-2.5 text-sm font-medium text-[#1D1D1F] bg-white hover:bg-[#E8E8ED] border border-black/[0.08] rounded-xl transition-colors whitespace-nowrap shrink-0 self-start md:self-auto"
             >
-              <span>Browse All in Menu</span>
-              <ChevronDown className="w-4 h-4" />
-            </button>
+              <span>Browse All Projects</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
 
           <div className="mt-12 grid grid-cols-1 lg:grid-cols-2 gap-8">
@@ -215,8 +206,8 @@ export function HomePage() {
       </section>
 
       {/* Recently Added Projects (Compact Chronological Index) */}
-      <section id="recent" className="bg-white py-20 border-b border-black/[0.06]">
-        <div className="max-w-7xl mx-auto px-6">
+      <section id="recent" className="bg-white py-16 sm:py-20 border-b border-black/[0.06]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
             <div>
               <p className="text-xs font-mono text-[#2563EB]">Chronological Index</p>
@@ -225,14 +216,13 @@ export function HomePage() {
               </h2>
             </div>
 
-            <button
-              type="button"
-              onClick={handleOpenMenu}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#2563EB] hover:text-[#1D4ED8] cursor-pointer whitespace-nowrap shrink-0"
+            <Link
+              to="/projects"
+              className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-medium text-[#2563EB] hover:text-[#1D4ED8] whitespace-nowrap shrink-0"
             >
-              <span>Open full project menu</span>
+              <span>View all projects</span>
               <ArrowRight className="w-4 h-4" />
-            </button>
+            </Link>
           </div>
 
           <div className="bg-[#FBFBFD] rounded-2xl border border-black/[0.07] divide-y divide-black/[0.06] overflow-hidden">
@@ -280,8 +270,8 @@ export function HomePage() {
       </section>
 
       {/* About ProjectHub Section */}
-      <section id="about" className="bg-[#09090D] text-white py-20 lg:py-24">
-        <div className="max-w-7xl mx-auto px-6">
+      <section id="about" className="bg-[#09090D] text-white py-16 sm:py-20 lg:py-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
             <div className="lg:col-span-5">
               <p className="text-xs font-mono text-[#93C5FD]">About ProjectHub</p>

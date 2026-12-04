@@ -34,7 +34,7 @@ export function ProjectCard({project, index = 0}: ProjectCardProps) {
         />
       </Link>
 
-      <div className="p-6 flex-1 flex flex-col justify-between">
+      <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between">
         <div>
           <div className="flex items-center gap-2 text-xs text-[#6E6E73] tabular-nums">
             <time dateTime={project.publishedAt}>{project.publishedAt}</time>
@@ -65,10 +65,10 @@ export function ProjectCard({project, index = 0}: ProjectCardProps) {
             {project.technologies.join(' · ')}
           </p>
 
-          <div className="mt-4 pt-4 border-t border-black/[0.06] flex items-center justify-between gap-4">
+          <div className="mt-4 pt-3 border-t border-black/[0.06] flex items-center justify-between gap-4">
             <Link
               to={`/projects/${project.slug}`}
-              className="inline-flex items-center gap-1.5 text-sm font-medium text-[#2563EB] hover:text-[#1D4ED8] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-sm"
+              className="inline-flex items-center gap-1.5 min-h-[44px] text-sm font-medium text-[#2563EB] hover:text-[#1D4ED8] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2563EB] rounded-sm"
             >
               <span>View Project</span>
               <ArrowRight className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />

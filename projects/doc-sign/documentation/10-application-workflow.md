@@ -1,76 +1,78 @@
 # 10. Step-by-step application walkthrough
 
-Replace suggested image filenames with real screenshots/photos from the current build. Annotate controls with numbered arrows; redact personal content, pairing codes and credentials.
+Follow the end-to-end DocSign workflow from host startup and live WebRTC camera streaming through document cropping, handwritten signature capture, physical plotting on the Bachin TA4, and PDF export.
 
 ## Phase A — Host preparation
 
 ### 1. Prepare hardware
-Place paper on the Bachin TA4, mount/align the pen, position USB camera over the page, and connect camera and plotter to host PC.
-**Evidence:** `images/01-hardware-setup.jpg`
+Place paper on the Bachin TA4, mount and align the pen, position the USB camera overhead over the page, and connect both the camera and plotter to the Windows host PC.
 
 ### 2. Launch host controller
-From `host/`, activate the virtual environment and run `python host_app.py`. Select Webcam, camera orientation and Machine port.
-**Evidence:** `images/02-host-controller.png`
+From `host/`, activate the virtual environment and run `python host_app.py`. Select the Webcam source, camera orientation, and Machine COM port.
 
 ### 3. Connect host
-Click Connect. Wait for Machine ready. Confirm relay connection and machine initialization in the log. Camera-only mode permits live view but cannot plot.
-**Evidence:** `images/03-host-connected.png`
+Click Connect and wait for `Machine ready`. Confirm relay connection and machine initialization in the host log. Camera-only mode permits live view but cannot plot.
 
 ## Phase B — Android capture
 
 ### 4. Pair phone
-Launch DocSign Pro and enter the eight-character code displayed by the host.
-**Evidence:** `images/04-pairing-code.png`
+Launch DocSign Pro on Android and enter the eight-character pairing code displayed by the host controller.
 
 ### 5. Check live feed
-Wait for host camera to appear. Demonstrate zoom/pan and quality selection if required.
-**Evidence:** `images/05-live-camera-feed.png`
+Wait for the host camera WebRTC stream to appear on the Android home screen. Verify live resolution (`1080p`), pause/resume streaming controls, and paper alignment before capturing.
+
+![1. DocSign Pro home screen showing the live WebRTC camera view, A4 auto-crop indicator, pause/resolution controls, and Capture Document button](assets/images/home.png)
 
 ### 6. Capture document
-Tap capture. Android sends a capture message over signaling WebSocket; host returns still image and suggested page corners.
-**Evidence:** `images/06-document-capture.png`
+Tap **Capture Document**. Android sends a capture request over the signaling WebSocket; the Windows host grabs a still frame and detects suggested page corners.
 
 ### 7. Adjust crop
-Inspect all four corners. Drag markers if necessary, confirm crop or retake. App warps the selected page.
-**Evidence:** `images/07-crop-adjustment.png`
+Inspect all four corner markers on the captured frame. Drag markers if needed to align the A4 page boundaries, then choose **Retake**, convert to **PDF**, or **Confirm Scan** to perspective-warp the document.
+
+![2. Document edge detection and four-corner adjustment interface with Retake, PDF conversion, and Confirm Scan controls](assets/images/corners.png)
 
 ## Phase C — Signature
 
 ### 8. Draw signature
-Use finger/stylus in Doodle editor. Show actual thickness, zoom, undo, redo and clear controls present in the build.
-**Evidence:** `images/08-signature-editor.png`
+Use a finger or stylus in the Doodle editor to draw the signature directly over the warped page preview. Adjust stroke width with the Pen thickness slider, or use Undo, Redo, Clear, Save, PDF export, Share, and Saved Signs controls.
+
+![4. Doodle signature drawing interface showing Pen thickness control, Undo/Redo, Clear, Save, PDF, Share, and Saved Signs toolbar](assets/images/sign.png)
+
+Zoom in if needed for fine detail, inspect the drawn strokes, and tap **Review & Send to Plotter** once ready.
+
+![5. Handwritten signature drawn on-screen over the captured page with active 1.4x zoom and Review & Send to Plotter action](assets/images/signed.png)
 
 ### 9. Preview
-Inspect signature placement and appearance. Placement is operator-controlled; do not claim automatic signature-field placement.
-**Evidence:** `images/09-signature-preview.png`
+Inspect the **Doodled Signature Preview** modal to verify signature placement and appearance on the page. Placement is operator-controlled directly on the document canvas.
+
+![6. Final doodled signature preview showing overlaid signature placement on the captured physical page](assets/images/preview.png)
 
 ### 10. Submit
-Approve the signature. App checks host machine status, renders doodle PNG, normalizes stroke coordinates and uploads multipart data.
-**Evidence:** `images/10-upload-submission.png`
+Tap **Send to plotter** in the confirmation prompt after verifying toolhead origin alignment and page orientation, or choose **Keep editing** to revise strokes. The app verifies host machine status, renders the doodle PNG, normalizes stroke coordinates, and uploads multipart job data.
+
+![7. Final approval and signature submission dialog confirming toolhead origin before dispatching strokes to the plotter](assets/images/send.png)
 
 ## Phase D — Plot
 
 ### 11. Backend and host pickup
-Backend validates upload and marks job pending. Host polls pending jobs and receives strokes.
-**Evidence:** `images/11-backend-job.png`
+The Node.js backend validates the multipart upload and queues the job as pending. The Windows host polls `/api/documents/pending` and retrieves the normalized stroke paths.
 
 ### 12. Generate G-code
-Host maps page points to millimetres, applies calibration, smooths paths and streams G-code to GRBL.
-**Evidence:** `images/12-host-gcode-log.png`
+The host maps normalized page points (`595 × 842`) to millimetres, applies plotter calibration, smooths stroke segments, and streams GRBL G-code over USB serial at 115200 baud.
 
 ### 13. Physical plotting
-Observe pen-up travel, pen-down drawing and return-to-origin. Test pause/resume/stop on scrap paper first.
-**Evidence:** `images/13-plotter-in-operation.jpg`
+Monitor pen-up rapid travel and pen-down drawing live from the Android WebRTC feed. Use **Pause machine** at any time to halt motion safely while signing.
+
+![8. Live plotter operation showing the Bachin TA4 toolhead drawing the signature on paper with real-time Pause machine, Sign Again, and New Document controls](assets/images/plotter_sign.png)
 
 ## Phase E — Output
 
 ### 14. Inspect final document
-Compare physical output with app preview and record scale/position differences.
-**Evidence:** `images/14-final-plotted-document.jpg`
+Once plotting finishes, inspect the completed physical signature on paper through the live camera feed and compare placement and proportions against the app preview.
+
+![9. Completed physical signature drawn on paper and verified through the live camera stream](assets/images/plotter_signed.png)
 
 ### 15. Export PDF
-Use cropped scan or signed-page scan export/share. Signed-page scan requests a fresh host camera capture and reuses saved crop corners when available.
-**Evidence:** `images/15-pdf-export.png`
+Use the PDF export workflow from either the corner-adjustment screen or post-signing live view to name the scanned or signed document, download it to device storage, or open the Android share sheet.
 
-## Annotation convention
-Numbered circles = action order; arrows = exact control; captions = action, system response and expected result. Keep original unannotated evidence.
+![3. Name your PDF dialog with Download to device storage and Share options](assets/images/pdf.png)

@@ -1,11 +1,9 @@
 import {Link, useLocation, useNavigate} from 'react-router-dom';
 import {ArrowUpRight} from 'lucide-react';
-import {useProjectsMenu} from '../context/MenuContext';
 
 export function Footer() {
   const location = useLocation();
   const navigate = useNavigate();
-  const {openProjectsMenu} = useProjectsMenu();
 
   const handleNav = (sectionId: string) => {
     if (location.pathname !== '/') {
@@ -26,14 +24,9 @@ export function Footer() {
     document.getElementById(sectionId)?.scrollIntoView({behavior: 'smooth'});
   };
 
-  const handleOpenMenu = () => {
-    window.scrollTo({top: 0, behavior: 'smooth'});
-    openProjectsMenu();
-  };
-
   return (
     <footer className="bg-[#F5F5F7] border-t border-black/[0.06] text-[#515154]">
-      <div className="max-w-7xl mx-auto px-6 py-14">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-14">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-10 pb-10 border-b border-black/[0.06]">
           <div className="md:col-span-6 max-w-md">
             <Link
@@ -62,13 +55,12 @@ export function Footer() {
                 </button>
               </li>
               <li>
-                <button
-                  type="button"
-                  onClick={handleOpenMenu}
-                  className="hover:text-[#1D1D1F] transition-colors cursor-pointer"
+                <Link
+                  to="/projects"
+                  className="hover:text-[#1D1D1F] transition-colors"
                 >
                   Explore Projects
-                </button>
+                </Link>
               </li>
               <li>
                 <button

@@ -47,14 +47,49 @@
   },
   "gallery": [
     {
-      "src": "assets/docsign-cover.jpg",
-      "alt": "Tablet signature preparation workstation",
-      "caption": "Representative showcase view of signature capture and document alignment workflow."
+      "src": "assets/images/home.png",
+      "alt": "DocSign Pro Android home screen displaying the live 1080p WebRTC camera feed over the plotting surface",
+      "caption": "1. Home screen and live WebRTC camera view with A4 auto-crop indicator and Capture Document action."
     },
     {
-      "src": "assets/docsign-workstation.jpg",
-      "alt": "Engineering workstation monitor showing document verification timeline",
-      "caption": "Representative desktop controller and job monitoring workstation."
+      "src": "assets/images/corners.png",
+      "alt": "Document edge detection screen with draggable four-corner alignment handles",
+      "caption": "2. Document detection and corner adjustment with Retake, PDF export, and Confirm Scan controls."
+    },
+    {
+      "src": "assets/images/pdf.png",
+      "alt": "Name your PDF export dialog with Share, Download, and Cancel actions",
+      "caption": "3. Document capture to PDF naming, local download, and system share interface."
+    },
+    {
+      "src": "assets/images/sign.png",
+      "alt": "Doodle signature editor with pen thickness slider, undo/redo, clear, save, and Saved Signs buttons",
+      "caption": "4. Signature drawing interface with pen thickness adjustment, undo/redo, and Saved Signs controls."
+    },
+    {
+      "src": "assets/images/signed.png",
+      "alt": "Handwritten signature drawn directly on the warped document preview with zoom enabled",
+      "caption": "5. Signed on-screen view with zoom inspection and Review & Send to Plotter control."
+    },
+    {
+      "src": "assets/images/preview.png",
+      "alt": "Doodled Signature Preview modal showing signature overlaid on the physical page",
+      "caption": "6. Final signature preview displaying placement and scale against the captured page."
+    },
+    {
+      "src": "assets/images/send.png",
+      "alt": "Send this signature confirmation modal with Keep editing and Send to plotter buttons",
+      "caption": "7. Signature submission confirmation verifying toolhead origin alignment prior to upload."
+    },
+    {
+      "src": "assets/images/plotter_sign.png",
+      "alt": "Live WebRTC view of the Bachin TA4 plotter toolhead actively drawing the signature on paper",
+      "caption": "8. Live plotter operation streamed in real time with Pause machine safety control."
+    },
+    {
+      "src": "assets/images/plotter_signed.png",
+      "alt": "Completed physical handwritten signature drawn on A4 paper mounted on the plotter bed",
+      "caption": "9. Completed physical signature reproduced on paper and verified in the live stream."
     }
   ],
   "documentationOrder": [

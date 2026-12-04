@@ -14,6 +14,11 @@
     scroll-behavior: smooth;
     background-color: #fbfbfd;
     color: #1d1d1f;
+    overflow-x: clip;
+  }
+
+  body {
+    overflow-x: clip;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -40,4 +45,11 @@
   overflow-x: auto;
   overflow-y: hidden;
   padding: 0.5rem 0;
+}
+
+/* Keep short landscape mobile viewports uncrowded by unsticking secondary subheader */
+@media (max-height: 500px) {
+  .docs-subheader-sticky {
+    position: static;
+  }
 }

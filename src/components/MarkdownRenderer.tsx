@@ -111,20 +111,23 @@ function MarkdownImage({
   }
 
   return (
-    <span className="my-6 block">
-      <img
-        src={resolvedSrc}
-        alt={alt}
-        loading="lazy"
-        referrerPolicy="no-referrer"
-        onError={() => setFailed(true)}
-        onClick={() => onImageClick?.({src: resolvedSrc, alt, caption: alt})}
-        className={`max-w-full rounded-xl border border-black/[0.08] bg-white ${
-          onImageClick ? 'cursor-zoom-in hover:opacity-95 transition-opacity' : ''
-        }`}
-      />
+    <span className="my-7 block rounded-2xl border border-black/[0.08] bg-[#F5F5F7] p-3 sm:p-5">
+      <span className="flex justify-center">
+        <img
+          src={resolvedSrc}
+          alt={alt}
+          referrerPolicy="no-referrer"
+          onError={() => setFailed(true)}
+          onClick={() => onImageClick?.({src: resolvedSrc, alt, caption: alt})}
+          className={`mx-auto max-h-[540px] w-auto max-w-full h-auto object-contain rounded-xl border border-black/[0.08] bg-white shadow-sm ${
+            onImageClick ? 'cursor-zoom-in hover:opacity-95 transition-opacity' : ''
+          }`}
+        />
+      </span>
       {alt && (
-        <span className="mt-2 block text-xs text-[#6E6E73] leading-relaxed">{alt}</span>
+        <span className="mt-3 block text-center text-xs sm:text-[13px] text-[#515154] leading-relaxed max-w-xl mx-auto">
+          {alt}
+        </span>
       )}
     </span>
   );
