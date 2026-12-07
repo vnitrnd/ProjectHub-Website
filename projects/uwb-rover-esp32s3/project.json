@@ -78,7 +78,16 @@
   "documentationOrder": [
     "01-project-overview.md",
     "02-system-architecture.md",
-    "03-build-and-operation.md",
-    "04-repository-guide.md"
+    "03-hardware-requirements.md",
+    "04-software-setup.md",
+    "05-uwb-ranging.md",
+    "06-position-estimation.md",
+    "07-anchor-survey.md",
+    "08-heading-and-navigation.md",
+    "09-dashboard-and-api.md",
+    "10-operating-guide.md",
+    "11-evaluation-and-results.md",
+    "12-troubleshooting-and-limitations.md",
+    "13-repository-and-reproduction.md"
   ]
 }
