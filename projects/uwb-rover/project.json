@@ -1,0 +1,136 @@
+{
+  "id": "uwb-rover",
+  "slug": "uwb-rover",
+  "title": "UWB Rover: GPS-less Navigation for Underground Mines",
+  "tagline": "A rover that finds its own position with ultra-wideband radio and drives to any point you click on a web page that it serves itself: no GPS, no survey, no PC.",
+  "shortDescription": "ESP32-WROVER rover that ranges to four self-surveying Qorvo DW3000 UWB anchors, filters its position with a Kalman filter, holds its heading with an MPU-6050 gyro and stops within 20 cm of a clicked target.",
+  "published": true,
+  "featured": true,
+  "publishedAt": "2026-12-07",
+  "githubUrl": "https://github.com/vnitrnd/uwb-rover_esp32wrover",
+  "githubLabel": "github.com/vnitrnd/uwb-rover_esp32wrover",
+  "heroImage": "assets/uwb-rover-cover.jpg",
+  "heroAlt": "Four-wheel UWB rover with its ESP32 UWB board, breadboard wiring and two L298N motor drivers on the chassis",
+  "technologies": [
+    "ESP32-WROVER",
+    "Qorvo DW3000",
+    "UWB (IEEE 802.15.4z)",
+    "Two-way ranging",
+    "Kalman filter",
+    "Mahony filter",
+    "MPU-6050",
+    "Arduino C++",
+    "WebSocket",
+    "L298N"
+  ],
+  "keyFeatures": [
+    {
+      "title": "Self-Surveying UWB Anchors",
+      "description": "Four anchors measure the distances between each other (200 readings per pair) and compute their own layout in one to two minutes, so no tape measure or survey is needed."
+    },
+    {
+      "title": "Centimetre-Level Ranging at 5.5 Hz",
+      "description": "The rover broadcasts one poll and receives four replies, each distance corrected for clock offset. Measured position noise while standing is a median of 0.2 cm from one fix to the next."
+    },
+    {
+      "title": "3-D Solver and Motion-Aware Kalman Filter",
+      "description": "A Gauss-Newton solver works in 3-D because the anchors hang above the tag, rejects outlier distances, and feeds a Kalman filter that knows whether the rover is standing, turning or driving."
+    },
+    {
+      "title": "Gyro Heading Referenced to the Map",
+      "description": "An MPU-6050 at 200 Hz with a Mahony filter gives the turn rate; the rover learns the map direction from its own UWB track, so it can start facing any way."
+    },
+    {
+      "title": "Click-to-Drive Navigation",
+      "description": "The rover measures, turns on the spot (mean error 1.7 degrees), drives straight while holding its heading, slows down near the target and stops inside a 20 cm circle."
+    },
+    {
+      "title": "Dashboard Served by the Rover",
+      "description": "The ESP32 serves the web dashboard at uwb-rover.local with a live map, manual arrow-key driving, error and battery notifications and a downloadable session log. No PC or server is needed."
+    }
+  ],
+  "architectureSummary": "Four DW3000 anchors (A0 to A3) stand around the work area. The rover's tag polls them and receives four replies about 5.5 times a second; a 3-D solver and Kalman filter turn the distances into a position, the MPU-6050 supplies the heading, navigation runs at 10 Hz and motor control at 100 Hz, and the same ESP32-WROVER serves the browser dashboard over HTTP and WebSocket. Anchor A0 also sends the self-calibrated anchor layout to the rover over Wi-Fi.",
+  "architectureDiagram": {
+    "src": "assets/uwb-rover-architecture.svg",
+    "alt": "UWB Rover system architecture: anchors, rover tag, position solver with Kalman filter, navigation, motor drivers, MPU-6050 gyro, browser dashboard and battery",
+    "caption": "System architecture: everything except the anchors' ranging replies runs on one ESP32-WROVER on the rover."
+  },
+  "gallery": [
+    {
+      "src": "assets/images/rover-top.jpg",
+      "alt": "Top view of the rover showing both L298N motor drivers on the deck and the buck converter",
+      "caption": "1. The rover from above: both L298N drivers on the deck, the ESP32 UWB tag board and the buck converter."
+    },
+    {
+      "src": "assets/images/anchor-tripod.jpg",
+      "alt": "A UWB anchor board and power bank on a tripod",
+      "caption": "2. An anchor: an ESP32 UWB DW3000 board and a USB power bank on a tripod, antenna about 1.3 m above the floor."
+    },
+    {
+      "src": "assets/images/test-area.jpg",
+      "alt": "Corridor with four tripods carrying anchors and the rover between them",
+      "caption": "3. The test area: four anchors at the corners of a corridor of about 5.8 m by 2.7 m, with the rover between them."
+    },
+    {
+      "src": "assets/images/uwb-board.jpg",
+      "alt": "Makerfabs ESP32 UWB DW3000 board with the DW3000 UWB chip and the ESP32 module labelled",
+      "caption": "4. The Makerfabs ESP32 UWB DW3000 board used for all five radios: DW3000 chip on the left, ESP32 module on the right."
+    },
+    {
+      "src": "assets/images/circuit-diagram.png",
+      "alt": "Complete circuit of the rover with the 3S battery, BMS, fuse, switch, buck converter, ESP32 board, two L298N drivers, gyro and motors",
+      "caption": "5. Complete circuit with the 3S battery management system, fuse, switch, buck converter, drivers, gyro and motors."
+    },
+    {
+      "src": "assets/images/dashboard.jpg",
+      "alt": "The real dashboard during a test run with the anchor layout, the rover and the signal column",
+      "caption": "6. The dashboard during a test run: anchor layout, rover, distance to each anchor and the signal (reply rate) column."
+    },
+    {
+      "src": "assets/images/dashboard-errors.jpg",
+      "alt": "Dashboard error list showing low battery, gyro lost and rover offline messages",
+      "caption": "7. The error list during a test with a discharged battery: low-battery warning, gyro lost, rover offline."
+    },
+    {
+      "src": "assets/images/ranging-and-navigation-cycle.svg",
+      "alt": "Animation of one position fix and trip: poll, four replies, distance circles, turn, drive and stop",
+      "caption": "8. Animated explainer: one ranging cycle, the position fix, the turn, the straight drive and the stop."
+    },
+    {
+      "src": "assets/images/website-demo.gif",
+      "alt": "Animation of the project website where the simulated rover drives to clicked targets",
+      "caption": "9. The project website's interactive plan: click a point and the simulated rover turns, drives and stops."
+    }
+  ],
+  "videos": [],
+  "downloads": [
+    {
+      "title": "Project Report",
+      "description": "Full project report with method, wiring, firmware design and measured results.",
+      "file": "assets/UWB_Rover_Report.pdf"
+    },
+    {
+      "title": "Wiring Guide with BMS",
+      "description": "Printable step-by-step wiring guide including the battery management system and checklist.",
+      "file": "assets/UWB_Rover_Wiring_with_BMS.pdf"
+    },
+    {
+      "title": "Circuit Diagram with BMS",
+      "description": "Complete circuit of the rover as a one-page PDF.",
+      "file": "assets/UWB_Rover_Circuit_Diagram_BMS.pdf"
+    }
+  ],
+  "documentationOrder": [
+    "01-project-overview.md",
+    "02-hardware-requirements.md",
+    "03-software-requirements.md",
+    "04-wiring-and-power.md",
+    "05-anchor-setup-and-calibration.md",
+    "06-rover-setup-and-first-trip.md",
+    "07-system-architecture.md",
+    "08-working-principle.md",
+    "09-dashboard-and-usage.md",
+    "10-measured-performance.md",
+    "11-troubleshooting-and-limits.md"
+  ]
+}
