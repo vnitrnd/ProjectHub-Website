@@ -1,0 +1,84 @@
+{
+  "id": "uwb-rover-esp32s3",
+  "slug": "uwb-rover-esp32s3",
+  "title": "UWB Rover Navigation with ESP32-S3",
+  "tagline": "An ESP32-S3 rover uses four UWB anchors to locate itself indoors and drive to a point selected from its onboard web interface.",
+  "shortDescription": "A separate UWB navigation build based on five ESP32-S3 + DW3000 boards, with self-surveying anchors, a gyro-equipped rover, browser control and a one-click firmware installer.",
+  "published": true,
+  "featured": false,
+  "publishedAt": "2026-12-07",
+  "githubUrl": "https://github.com/vnitrnd/Ultrawideband-UWB-Ranging-Based-Rover-Navigation.",
+  "githubLabel": "ESP32-S3 rover source on GitHub",
+  "heroImage": "https://raw.githubusercontent.com/vnitrnd/Ultrawideband-UWB-Ranging-Based-Rover-Navigation./main/images/photo-rover-side.jpg",
+  "heroAlt": "Side view of the ESP32-S3 UWB rover",
+  "technologies": [
+    "ESP32-S3",
+    "Qorvo DW3000",
+    "Ultra-wideband ranging",
+    "Arduino C++",
+    "MPU6050",
+    "Wi-Fi",
+    "Browser dashboard"
+  ],
+  "keyFeatures": [
+    {
+      "title": "A distinct ESP32-S3 build",
+      "description": "This project uses ESP32-S3 + DW3000 boards for the rover and anchors. It is separate from the website's ESP32-WROVER UWB rover project."
+    },
+    {
+      "title": "Four self-surveying anchors",
+      "description": "Four fixed anchors measure their relative distances so the work-area map can be established without manually surveying every anchor position."
+    },
+    {
+      "title": "Click-to-drive interface",
+      "description": "The rover serves a browser interface for viewing the map and selecting a destination, without requiring a separate mobile app."
+    },
+    {
+      "title": "Five-board installer",
+      "description": "Windows and Linux/macOS install scripts install the Arduino tooling and guide firmware upload for four anchors and the rover."
+    }
+  ],
+  "architectureSummary": "Four ESP32-S3 + DW3000 anchors provide UWB ranges to a fifth board carried by the rover. The rover combines UWB position estimates with MPU6050 heading information, controls its motors, and hosts a Wi-Fi browser interface.",
+  "gallery": [
+    {
+      "src": "https://raw.githubusercontent.com/vnitrnd/Ultrawideband-UWB-Ranging-Based-Rover-Navigation./main/images/photo-rover-top.jpg",
+      "alt": "Top view of the ESP32-S3 rover electronics and chassis",
+      "caption": "Rover chassis and electronics, top view."
+    },
+    {
+      "src": "https://raw.githubusercontent.com/vnitrnd/Ultrawideband-UWB-Ranging-Based-Rover-Navigation./main/images/photo-anchor.jpg",
+      "alt": "UWB anchor board mounted on a tripod",
+      "caption": "One of the four UWB anchors."
+    },
+    {
+      "src": "https://raw.githubusercontent.com/vnitrnd/Ultrawideband-UWB-Ranging-Based-Rover-Navigation./main/images/ui-map.jpg",
+      "alt": "Browser map showing the rover and UWB work area",
+      "caption": "The browser map used to monitor and navigate the rover."
+    },
+    {
+      "src": "https://raw.githubusercontent.com/vnitrnd/Ultrawideband-UWB-Ranging-Based-Rover-Navigation./main/images/ui-arrived.jpg",
+      "alt": "Browser interface showing the rover arriving at a selected destination",
+      "caption": "Destination control in the browser interface."
+    }
+  ],
+  "videos": [
+    {
+      "title": "Rover navigation demonstration",
+      "description": "Video linked from the project repository.",
+      "src": "https://github.com/vnitrnd/Ultrawideband-UWB-Ranging-Based-Rover-Navigation./releases/download/v1.0/Demo.Video.mp4"
+    }
+  ],
+  "downloads": [
+    {
+      "title": "UWB Rover User Manual",
+      "description": "The 27-page manual for parts, wiring, firmware upload, setup, operation and troubleshooting.",
+      "file": "https://raw.githubusercontent.com/vnitrnd/Ultrawideband-UWB-Ranging-Based-Rover-Navigation./main/docs/UWB_Rover_User_Manual.pdf"
+    }
+  ],
+  "documentationOrder": [
+    "01-project-overview.md",
+    "02-system-architecture.md",
+    "03-build-and-operation.md",
+    "04-repository-guide.md"
+  ]
+}
