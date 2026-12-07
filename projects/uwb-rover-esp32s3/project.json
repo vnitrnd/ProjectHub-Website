@@ -5,7 +5,7 @@
   "tagline": "An ESP32-S3 rover uses four UWB anchors to locate itself indoors and drive to a point selected from its onboard web interface.",
   "shortDescription": "A separate UWB navigation build based on five ESP32-S3 + DW3000 boards, with self-surveying anchors, a gyro-equipped rover, browser control and a one-click firmware installer.",
   "published": true,
-  "featured": false,
+  "featured": true,
   "publishedAt": "2026-12-07",
   "githubUrl": "https://github.com/vnitrnd/Ultrawideband-UWB-Ranging-Based-Rover-Navigation.",
   "githubLabel": "ESP32-S3 rover source on GitHub",
